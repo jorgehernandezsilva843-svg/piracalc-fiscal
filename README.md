@@ -21,8 +21,15 @@ Tradicionalmente, este cálculo se realiza mediante prueba y error ("tanteo" de 
 ## 3. Capturas de Pantalla
 *(Nota: Las siguientes capturas muestran el sistema operando con datos ficticios de prueba).*
 
-![Pantalla Principal PiraCalc]![alt text](image-2.png)![alt text](image-3.png)
-![Historial y Exportación]![alt text](image-4.png)
+### Pantalla principal
+![Pantalla principal - Estado inicial](docs/pantalla_principal_inicial.png)
+
+![Pantalla principal - Cálculo y desglose CFDI](docs/pantalla_principal_calculo.jpg)
+
+### Historial
+![Historial de cálculos guardados](docs/historial_calculos.jpg)
+
+![Historial - Exportación auditable a Excel](docs/historial_excel.jpg)
 
 ## 4. Tecnologías Utilizadas
 * **Lenguaje Backend:** Python 3
