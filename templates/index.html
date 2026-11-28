@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PiraCalc Fiscal | Piramidación de Facturas y CFDI</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <style>
+        :root {
+            --bs-font-sans-serif: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            --pc-primary: #1e3a8a;
+            --pc-primary-dark: #172554;
+            --pc-accent: #0284c7;
+            --pc-bg: #f8fafc;
+            --pc-card-border: #e2e8f0;
+        }
+        body {
+            background-color: var(--pc-bg);
+            color: #1e293b;
+            font-family: var(--bs-font-sans-serif);
+            min-height: 100vh;
+        }
+        .navbar-brand {
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+        .card {
+            border: 1px solid var(--pc-card-border);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+        }
+        .card-header {
+            background-color: #ffffff;
+            border-bottom: 1px solid var(--pc-card-border);
+            font-weight: 600;
+            padding: 1rem 1.25rem;
+        }
+        .table-sat tbody tr {
+            transition: background-color 0.15s ease-in-out;
+        }
+        .table-sat tbody tr:hover {
+            background-color: #f1f5f9;
+        }
+        .moneda-sat {
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 1.15rem;
+            font-weight: 700;
+        }
+        .btn-copiar {
+            min-width: 95px;
+            transition: all 0.2s ease-in-out;
+        }
+        .badge-ajuste {
+            background-color: #fef3c7;
+            color: #92400e;
+            border: 1px solid #fde68a;
+        }
+        .btn-cargar {
+            font-size: 0.825rem;
+        }
+        .tag-regimen {
+            font-size: 0.78rem;
+            padding: 0.25rem 0.6rem;
+            border-radius: 6px;
+            font-weight: 500;
+        }
+        .stat-banner {
+            background: linear-gradient(135deg, var(--pc-primary), var(--pc-primary-dark));
+            color: white;
+            border-radius: 12px;
+        }
+        .toast-container {
+            z-index: 1080;
+        }
+    </style>
+</head>
+<body class="d-flex flex-column min-vh-100">
+
+    <!-- Barra de Navegación -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark py-3" style="background-color: var(--pc-primary-dark) !important;">
+        <div class="container-xl">
+            <a class="navbar-brand d-flex align-items-center gap-2" href="/">
+                <i class="bi bi-calculator-fill text-info fs-4"></i>
+                <span>PiraCalc <span class="badge bg-primary text-light fw-normal fs-6">Fiscal</span></span>
+            </a>
+            <span class="navbar-text text-light-50 small d-none d-md-inline">
+                <i class="bi bi-shield-check text-success me-1"></i> Despacho Contable &bull; Piramidación de Facturas CFDI 4.0
+            </span>
+        </div>
+    </nav>
+
+    <!-- Contenido Principal -->
+    <main class="container-xl my-4 flex-grow-1">
+
+        <!-- Mensajes / Alertas dinámicas -->
+        <div id="alertContainer"></div>
+
+        <div class="row g-4 mb-4">
+            <!-- PANEL IZQUIERDO: Formulario de Cálculo -->
+            <div class="col-lg-5">
+                <div class="card h-100">
+                    <div class="card-header d-flex align-items-center justify-content-between">
+                        <span class="d-flex align-items-center gap-2">
+                            <i class="bi bi-sliders2 text-primary fs-5"></i>
+                            <span>Parámetros de Piramidación</span>
+                        </span>
+                        <span class="badge bg-light text-secondary border">Inverso SAT</span>
+                    </div>
+                    <div class="card-body p-4">
+                        <form id="formCalculo" novalidate>
+                            <!-- Campo Cliente / Referencia -->
+                            <div class="mb-3">
+                                <label for="clienteEtiqueta" class="form-label fw-semibold text-secondary small">
+                                    Cliente / Referencia <span class="fw-normal text-muted">(Opcional)</span>
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light text-muted"><i class="bi bi-building"></i></span>
+                                    <input type="text" class="form-control" id="clienteEtiqueta" placeholder="ej. Honorarios Noviembre - Arq. Garza">
+                                </div>
+                            </div>
+
+                            <!-- Selector de Régimen Fiscal -->
+                            <div class="mb-3">
+                                <label for="regimenFiscal" class="form-label fw-semibold text-secondary small">
+                                    Régimen Fiscal / Operación <span class="text-danger">*</span>
+                                </label>
+                                <select class="form-select" id="regimenFiscal" required>
+                                    <option value="Honorarios / Servicios Profesionales" selected>Honorarios / Servicios Profesionales</option>
+                                    <option value="Arrendamiento de Inmuebles">Arrendamiento de Inmuebles</option>
+                                    <option value="RESICO (Servicios a Persona Moral)">RESICO (Servicios a Persona Moral)</option>
+                                    <option value="RESICO (Venta de Bienes a Persona Moral)">RESICO (Venta de Bienes a Persona Moral)</option>
+                                    <option value="Régimen Especial / Personalizado (ej. ISR 1.50%)">Régimen Especial / Personalizado (ej. ISR 1.50%)</option>
+                                </select>
+                                <div class="form-text">
+                                    <i class="bi bi-info-circle"></i> Autocompleta tasas fiscales comunes; ajusta si lo requieres.
+                                </div>
+                            </div>
+
+                            <!-- Tasas Fiscales Editables -->
+                            <div class="row g-2 mb-3">
+                                <div class="col-4">
+                                    <label for="tasaIva" class="form-label fw-semibold text-secondary small text-nowrap">IVA (%)</label>
+                                    <div class="input-group input-group-sm">
+                                        <input type="number" step="0.0001" min="0" max="100" class="form-control text-end fw-semibold" id="tasaIva" value="16" required>
+                                        <span class="input-group-text bg-light">%</span>
+                                    </div>
+                                </div>
+                                <div class="col-4">
+                                    <label for="retIva" class="form-label fw-semibold text-secondary small text-nowrap">Ret. IVA (%)</label>
+                                    <div class="input-group input-group-sm">
+                                        <input type="number" step="0.0001" min="0" max="100" class="form-control text-end fw-semibold" id="retIva" value="10.6667" required>
+                                        <span class="input-group-text bg-light">%</span>
+                                    </div>
+                                </div>
+                                <div class="col-4">
+                                    <label for="retIsr" class="form-label fw-semibold text-secondary small text-nowrap">Ret. ISR (%)</label>
+                                    <div class="input-group input-group-sm">
+                                        <input type="number" step="0.0001" min="0" max="100" class="form-control text-end fw-semibold" id="retIsr" value="10" required>
+                                        <span class="input-group-text bg-light">%</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Monto Neto Depositado -->
+                            <div class="mb-4">
+                                <label for="montoDepositado" class="form-label fw-bold text-dark fs-6">
+                                    Monto Neto Depositado ($) <span class="text-danger">*</span>
+                                </label>
+                                <div class="input-group input-group-lg">
+                                    <span class="input-group-text bg-primary text-white fw-bold">$</span>
+                                    <input type="number" step="0.01" min="0.01" class="form-control fs-4 fw-bold text-dark" id="montoDepositado" placeholder="0.00" required>
+                                </div>
+                                <div class="form-text text-muted">
+                                    Cantidad neta exacta que el cliente pagó o transfirió a la cuenta bancaria.
+                                </div>
+                            </div>
+
+                            <!-- Checkbox Guardar Automáticamente -->
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="checkGuardar" checked>
+                                <label class="form-check-label small text-secondary" for="checkGuardar">
+                                    Guardar este cálculo en el historial de SQLite
+                                </label>
+                            </div>
+
+                            <!-- Botón Principal -->
+                            <button type="submit" id="btnCalcular" class="btn btn-primary w-100 py-3 fw-bold fs-6 shadow-sm d-flex align-items-center justify-content-center gap-2">
+                                <i class="bi bi-calculator"></i>
+                                <span>Calcular y Guardar en Historial</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PANEL DERECHO: Desglose CFDI listo para SAT -->
+            <div class="col-lg-7">
+                <div class="card h-100">
+                    <div class="card-header d-flex align-items-center justify-content-between">
+                        <span class="d-flex align-items-center gap-2">
+                            <i class="bi bi-file-earmark-spreadsheet text-success fs-5"></i>
+                            <span>Desglose CFDI 4.0 (Listo para Timbrado SAT)</span>
+                        </span>
+                        <span id="badgeEstado" class="badge bg-secondary">Sin calcular</span>
+                    </div>
+
+                    <div class="card-body p-4 d-flex flex-column justify-content-between">
+                        <!-- Vista previa de Estado Vacío -->
+                        <div id="panelVacio" class="text-center py-5 my-auto text-muted">
+                            <i class="bi bi-receipt-cutoff display-1 text-light-emphasis mb-3"></i>
+                            <h5 class="fw-semibold">Esperando datos de cálculo</h5>
+                            <p class="small text-secondary mb-0">
+                                Ingrese el monto neto en el formulario y haga clic en <strong>Calcular</strong> para desglosar el subtotal, impuestos y retenciones exactas para el CFDI.
+                            </p>
+                        </div>
+
+                        <!-- Vista del Desglose Calculado -->
+                        <div id="panelResultado" class="d-none">
+                            <div class="table-responsive">
+                                <table class="table table-sat align-middle mb-0">
+                                    <thead class="table-light small text-secondary">
+                                        <tr>
+                                            <th>Concepto Fiscal</th>
+                                            <th class="text-end">Importe ($)</th>
+                                            <th class="text-end" style="width: 110px;">Acción</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <!-- Subtotal Base -->
+                                        <tr>
+                                            <td>
+                                                <div class="fw-semibold text-dark">Subtotal (Base)</div>
+                                                <div class="small text-muted">Importe antes de impuestos</div>
+                                            </td>
+                                            <td class="text-end moneda-sat text-primary" id="resSubtotal">$0.00</td>
+                                            <td class="text-end">
+                                                <button type="button" class="btn btn-outline-secondary btn-sm btn-copiar" data-target="valSubtotal" title="Copiar monto">
+                                                    <i class="bi bi-clipboard"></i> Copiar
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <!-- IVA Trasladado -->
+                                        <tr>
+                                            <td>
+                                                <div class="fw-semibold text-success">(+) IVA Trasladado</div>
+                                                <div class="small text-muted" id="labelTasaIva">Impuesto al valor agregado</div>
+                                            </td>
+                                            <td class="text-end moneda-sat text-success" id="resIvaTrasladado">$0.00</td>
+                                            <td class="text-end">
+                                                <button type="button" class="btn btn-outline-secondary btn-sm btn-copiar" data-target="valIvaTrasladado" title="Copiar monto">
+                                                    <i class="bi bi-clipboard"></i> Copiar
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <!-- Retención IVA -->
+                                        <tr>
+                                            <td>
+                                                <div class="fw-semibold text-danger">(-) Retención de IVA</div>
+                                                <div class="small text-muted" id="labelRetIva">Retención efectuada por PM</div>
+                                            </td>
+                                            <td class="text-end moneda-sat text-danger" id="resRetIva">$0.00</td>
+                                            <td class="text-end">
+                                                <button type="button" class="btn btn-outline-secondary btn-sm btn-copiar" data-target="valRetIva" title="Copiar monto">
+                                                    <i class="bi bi-clipboard"></i> Copiar
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <!-- Retención ISR -->
+                                        <tr>
+                                            <td>
+                                                <div class="fw-semibold text-danger">(-) Retención de ISR</div>
+                                                <div class="small text-muted" id="labelRetIsr">Retención ISR efectuada por PM</div>
+                                            </td>
+                                            <td class="text-end moneda-sat text-danger" id="resRetIsr">$0.00</td>
+                                            <td class="text-end">
+                                                <button type="button" class="btn btn-outline-secondary btn-sm btn-copiar" data-target="valRetIsr" title="Copiar monto">
+                                                    <i class="bi bi-clipboard"></i> Copiar
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <!-- Total Neto Comprobado -->
+                                        <tr class="table-primary border-top border-2 border-primary">
+                                            <td>
+                                                <div class="fw-bold text-dark fs-6">(=) Total Neto Comprobado</div>
+                                                <div class="small text-muted">Neto efectivamente a recibir</div>
+                                            </td>
+                                            <td class="text-end moneda-sat text-dark fs-5 fw-bold" id="resNeto">$0.00</td>
+                                            <td class="text-end">
+                                                <button type="button" class="btn btn-outline-primary btn-sm btn-copiar" data-target="valNeto" title="Copiar monto">
+                                                    <i class="bi bi-clipboard"></i> Copiar
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Insignia informativa de ajuste de redondeo SAT -->
+                            <div id="insigniaAjuste" class="badge-ajuste rounded-3 p-3 mt-3 d-none align-items-center gap-2">
+                                <i class="bi bi-exclamation-circle-fill fs-5 text-warning flex-shrink-0"></i>
+                                <div class="small">
+                                    <strong>Ajuste automático de &plusmn;$0.01 aplicado por redondeo SAT</strong>: Se calibró el subtotal para garantizar que el neto comprobado cuadre exactamente al centavo con el depósito en banco.
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Footer informativo -->
+                        <div class="mt-4 pt-3 border-top d-flex justify-content-between align-items-center text-muted small">
+                            <span><i class="bi bi-shield-lock"></i> Cumplimiento con reglas de validación y redondeo Anexo 20 CFDI 4.0</span>
+                            <span id="labelUltimaActualizacion" class="text-secondary"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECCIÓN INFERIOR: Historial de Cálculos -->
+        <div class="card">
+            <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-clock-history text-primary fs-5"></i>
+                    <span class="fs-6">Historial de Cálculos Guardados</span>
+                    <span class="badge bg-secondary rounded-pill" id="badgeTotalHistorial">{{ historial|length }}</span>
+                </div>
+                <div class="small text-muted">
+                    <i class="bi bi-database me-1"></i> Base de datos SQLite local (<code>piracalc.db</code>)
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 text-nowrap" id="tablaHistorial">
+                        <thead class="table-light small text-secondary">
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Cliente / Ref.</th>
+                                <th>Régimen</th>
+                                <th class="text-end">Depositado ($)</th>
+                                <th class="text-end">Subtotal ($)</th>
+                                <th class="text-end">IVA ($)</th>
+                                <th class="text-end">Ret. IVA ($)</th>
+                                <th class="text-end">Ret. ISR ($)</th>
+                                <th class="text-end">Neto SAT ($)</th>
+                                <th class="text-center">Ajuste</th>
+                                <th class="text-center" style="width: 140px;">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyHistorial">
+                            {% if historial %}
+                                {% for item in historial %}
+                                <tr id="fila-{{ item.id }}">
+                                    <td class="small text-muted">{{ item.fecha }}</td>
+                                    <td class="fw-semibold text-dark">{{ item.cliente_etiqueta or 'Sin etiqueta' }}</td>
+                                    <td>
+                                        <span class="badge bg-light text-dark border tag-regimen text-truncate" style="max-width: 160px;" title="{{ item.regimen }}">
+                                            {{ item.regimen }}
+                                        </span>
+                                    </td>
+                                    <td class="text-end fw-semibold">${{ "%.2f"|format(item.monto_depositado) }}</td>
+                                    <td class="text-end text-primary">${{ "%.2f"|format(item.subtotal) }}</td>
+                                    <td class="text-end text-success">${{ "%.2f"|format(item.iva_trasladado) }}</td>
+                                    <td class="text-end text-danger">${{ "%.2f"|format(item.retencion_iva) }}</td>
+                                    <td class="text-end text-danger">${{ "%.2f"|format(item.retencion_isr) }}</td>
+                                    <td class="text-end fw-bold text-dark">${{ "%.2f"|format(item.neto_resultante) }}</td>
+                                    <td class="text-center">
+                                        {% if item.ajuste_aplicado %}
+                                            <span class="badge bg-warning text-dark" title="Ajuste de redondeo aplicado">±$0.01</span>
+                                        {% else %}
+                                            <span class="badge bg-light text-muted border">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-center">
+                                        <div class="btn-group btn-group-sm" role="group">
+                                            <button type="button" class="btn btn-outline-primary btn-cargar" 
+                                                title="Cargar valores en pantalla"
+                                                onclick='cargarEnPantalla({{ item | tojson }})'>
+                                                <i class="bi bi-arrow-clockwise"></i> Cargar
+                                            </button>
+                                            <button type="button" class="btn btn-outline-danger" 
+                                                title="Eliminar registro"
+                                                onclick="eliminarRegistro({{ item.id }})">
+                                                <i class="bi bi-trash3"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            {% else %}
+                                <tr id="filaSinRegistros">
+                                    <td colspan="11" class="text-center py-4 text-muted">
+                                        <i class="bi bi-inbox fs-3 d-block mb-1 text-secondary"></i>
+                                        No hay cálculos registrados en el historial todavía.
+                                    </td>
+                                </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-top py-3 mt-auto">
+        <div class="container-xl text-center text-muted small">
+            &copy; PiraCalc Fiscal &bull; Motor de Piramidación Contable &bull; Desarrollado para despachos contables y personas físicas.
+        </div>
+    </footer>
+
+    <!-- Bootstrap 5 JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        // Mapeo de regímenes preconfigurados
+        const REGIMENES = {
+            "Honorarios / Servicios Profesionales": { iva: "16", ret_iva: "10.6667", ret_isr: "10" },
+            "Arrendamiento de Inmuebles": { iva: "16", ret_iva: "10.6667", ret_isr: "10" },
+            "RESICO (Servicios a Persona Moral)": { iva: "16", ret_iva: "10.6667", ret_isr: "1.25" },
+            "RESICO (Venta de Bienes a Persona Moral)": { iva: "16", ret_iva: "0", ret_isr: "1.25" },
+            "Régimen Especial / Personalizado (ej. ISR 1.50%)": { iva: "16", ret_iva: "10.6667", ret_isr: "1.50" }
+        };
+
+        // Almacén en memoria de los valores exactos para copiar
+        const valoresExactos = {
+            valSubtotal: "0.00",
+            valIvaTrasladado: "0.00",
+            valRetIva: "0.00",
+            valRetIsr: "0.00",
+            valNeto: "0.00"
+        };
+
+        // Elementos DOM
+        const formCalculo = document.getElementById("formCalculo");
+        const regimenFiscal = document.getElementById("regimenFiscal");
+        const tasaIva = document.getElementById("tasaIva");
+        const retIva = document.getElementById("retIva");
+        const retIsr = document.getElementById("retIsr");
+        const montoDepositado = document.getElementById("montoDepositado");
+        const clienteEtiqueta = document.getElementById("clienteEtiqueta");
+        const checkGuardar = document.getElementById("checkGuardar");
+
+        const panelVacio = document.getElementById("panelVacio");
+        const panelResultado = document.getElementById("panelResultado");
+        const badgeEstado = document.getElementById("badgeEstado");
+        const insigniaAjuste = document.getElementById("insigniaAjuste");
+        const btnCalcular = document.getElementById("btnCalcular");
+
+        const resSubtotal = document.getElementById("resSubtotal");
+        const resIvaTrasladado = document.getElementById("resIvaTrasladado");
+        const resRetIva = document.getElementById("resRetIva");
+        const resRetIsr = document.getElementById("resRetIsr");
+        const resNeto = document.getElementById("resNeto");
+        const labelUltimaActualizacion = document.getElementById("labelUltimaActualizacion");
+
+        const tbodyHistorial = document.getElementById("tbodyHistorial");
+        const badgeTotalHistorial = document.getElementById("badgeTotalHistorial");
+        const alertContainer = document.getElementById("alertContainer");
+
+        // Formateador de moneda
+        const formatoMoneda = new Intl.NumberFormat('es-MX', {
+            style: 'currency',
+            currency: 'MXN',
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+
+        // Evento al cambiar selector de régimen: autocompletar pero permitir edición
+        regimenFiscal.addEventListener("change", function() {
+            const config = REGIMENES[this.value];
+            if (config) {
+                tasaIva.value = config.iva;
+                retIva.value = config.ret_iva;
+                retIsr.value = config.ret_isr;
+            }
+        });
+
+        // Mostrar alerta en la parte superior
+        function mostrarAlerta(mensaje, tipo = "danger") {
+            alertContainer.innerHTML = `
+                <div class="alert alert-${tipo} alert-dismissible fade show d-flex align-items-center gap-2 shadow-sm" role="alert">
+                    <i class="bi bi-${tipo === 'success' ? 'check-circle-fill' : 'exclamation-triangle-fill'} fs-5"></i>
+                    <div>${mensaje}</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+                </div>
+            `;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // Limpiar alertas
+        function limpiarAlertas() {
+            alertContainer.innerHTML = "";
+        }
+
+        // Renderizar Desglose en Panel Derecho
+        function actualizarDesglose(datos) {
+            valoresExactos.valSubtotal = datos.subtotal;
+            valoresExactos.valIvaTrasladado = datos.iva_trasladado;
+            valoresExactos.valRetIva = datos.retencion_iva;
+            valoresExactos.valRetIsr = datos.retencion_isr;
+            valoresExactos.valNeto = datos.neto_resultante;
+
+            resSubtotal.textContent = formatoMoneda.format(parseFloat(datos.subtotal));
+            resIvaTrasladado.textContent = formatoMoneda.format(parseFloat(datos.iva_trasladado));
+            resRetIva.textContent = formatoMoneda.format(parseFloat(datos.retencion_iva));
+            resRetIsr.textContent = formatoMoneda.format(parseFloat(datos.retencion_isr));
+            resNeto.textContent = formatoMoneda.format(parseFloat(datos.neto_resultante));
+
+            // Insignia de ajuste
+            if (datos.ajuste_aplicado) {
+                insigniaAjuste.classList.remove("d-none");
+                insigniaAjuste.classList.add("d-flex");
+            } else {
+                insigniaAjuste.classList.remove("d-flex");
+                insigniaAjuste.classList.add("d-none");
+            }
+
+            badgeEstado.textContent = "Calculado";
+            badgeEstado.className = "badge bg-success";
+
+            panelVacio.classList.add("d-none");
+            panelResultado.classList.remove("d-none");
+
+            labelUltimaActualizacion.textContent = "Calculado: " + new Date().toLocaleTimeString();
+        }
+
+        // Actualizar tabla de historial dinámicamente
+        function renderizarHistorial(historial) {
+            badgeTotalHistorial.textContent = historial.length;
+            if (historial.length === 0) {
+                tbodyHistorial.innerHTML = `
+                    <tr id="filaSinRegistros">
+                        <td colspan="11" class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox fs-3 d-block mb-1 text-secondary"></i>
+                            No hay cálculos registrados en el historial todavía.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            let filasHtml = "";
+            historial.forEach(item => {
+                const itemJson = JSON.stringify(item).replace(/"/g, '&quot;');
+                filasHtml += `
+                    <tr id="fila-${item.id}">
+                        <td class="small text-muted">${item.fecha}</td>
+                        <td class="fw-semibold text-dark">${item.cliente_etiqueta || 'Sin etiqueta'}</td>
+                        <td>
+                            <span class="badge bg-light text-dark border tag-regimen text-truncate" style="max-width: 160px;" title="${item.regimen}">
+                                ${item.regimen}
+                            </span>
+                        </td>
+                        <td class="text-end fw-semibold">${formatoMoneda.format(item.monto_depositado)}</td>
+                        <td class="text-end text-primary">${formatoMoneda.format(item.subtotal)}</td>
+                        <td class="text-end text-success">${formatoMoneda.format(item.iva_trasladado)}</td>
+                        <td class="text-end text-danger">${formatoMoneda.format(item.retencion_iva)}</td>
+                        <td class="text-end text-danger">${formatoMoneda.format(item.retencion_isr)}</td>
+                        <td class="text-end fw-bold text-dark">${formatoMoneda.format(item.neto_resultante)}</td>
+                        <td class="text-center">
+                            ${item.ajuste_aplicado 
+                                ? '<span class="badge bg-warning text-dark" title="Ajuste de redondeo aplicado">±$0.01</span>' 
+                                : '<span class="badge bg-light text-muted border">-</span>'}
+                        </td>
+                        <td class="text-center">
+                            <div class="btn-group btn-group-sm" role="group">
+                                <button type="button" class="btn btn-outline-primary btn-cargar" 
+                                    title="Cargar valores en pantalla"
+                                    onclick='cargarEnPantalla(${itemJson})'>
+                                    <i class="bi bi-arrow-clockwise"></i> Cargar
+                                </button>
+                                <button type="button" class="btn btn-outline-danger" 
+                                    title="Eliminar registro"
+                                    onclick="eliminarRegistro(${item.id})">
+                                    <i class="bi bi-trash3"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+            tbodyHistorial.innerHTML = filasHtml;
+        }
+
+        // Cargar valores de un registro en pantalla
+        window.cargarEnPantalla = function(item) {
+            clienteEtiqueta.value = item.cliente_etiqueta === 'Sin etiqueta' ? '' : item.cliente_etiqueta;
+            
+            // Si el régimen está en el select, seleccionarlo; sino agregar o dejar seleccionado
+            let opcionExiste = false;
+            for (let opt of regimenFiscal.options) {
+                if (opt.value === item.regimen) {
+                    opt.selected = true;
+                    opcionExiste = true;
+                    break;
+                }
+            }
+            if (!opcionExiste && item.regimen) {
+                const opt = new Option(item.regimen, item.regimen, true, true);
+                regimenFiscal.add(opt);
+            }
+
+            tasaIva.value = item.tasa_iva;
+            retIva.value = item.ret_iva;
+            retIsr.value = item.ret_isr;
+            montoDepositado.value = item.monto_depositado;
+
+            actualizarDesglose({
+                subtotal: item.subtotal.toString(),
+                iva_trasladado: item.iva_trasladado.toString(),
+                retencion_iva: item.retencion_iva.toString(),
+                retencion_isr: item.retencion_isr.toString(),
+                neto_resultante: item.neto_resultante.toString(),
+                ajuste_aplicado: item.ajuste_aplicado
+            });
+
+            mostrarAlerta(`Cálculo de <strong>${item.cliente_etiqueta || 'registro #' + item.id}</strong> cargado en pantalla.`, "success");
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        // Eliminar registro del historial
+        window.eliminarRegistro = async function(id) {
+            if (!confirm(`¿Deseas eliminar el registro #${id} del historial?`)) {
+                return;
+            }
+
+            try {
+                const resp = await fetch(`/api/historial/${id}`, {
+                    method: "DELETE"
+                });
+                const data = await resp.json();
+                if (resp.ok) {
+                    if (data.historial) {
+                        renderizarHistorial(data.historial);
+                    } else {
+                        const fila = document.getElementById(`fila-${id}`);
+                        if (fila) fila.remove();
+                    }
+                    mostrarAlerta(`Registro #${id} eliminado correctamente del historial.`, "success");
+                } else {
+                    mostrarAlerta(data.error || "No se pudo eliminar el registro.", "danger");
+                }
+            } catch (err) {
+                mostrarAlerta("Error de conexión al eliminar registro: " + err.message, "danger");
+            }
+        };
+
+        // Copiar valor exacto al portapapeles
+        document.querySelectorAll(".btn-copiar").forEach(btn => {
+            btn.addEventListener("click", async function() {
+                const key = this.getAttribute("data-target");
+                const valor = valoresExactos[key];
+                if (!valor) return;
+
+                try {
+                    await navigator.clipboard.writeText(valor);
+                    const originalHtml = this.innerHTML;
+                    this.innerHTML = '<i class="bi bi-check2"></i> ¡Copiado!';
+                    this.classList.remove("btn-outline-secondary", "btn-outline-primary");
+                    this.classList.add("btn-success");
+
+                    setTimeout(() => {
+                        this.innerHTML = originalHtml;
+                        this.classList.remove("btn-success");
+                        if (key === 'valNeto') {
+                            this.classList.add("btn-outline-primary");
+                        } else {
+                            this.classList.add("btn-outline-secondary");
+                        }
+                    }, 1500);
+                } catch (e) {
+                    console.error("Error al copiar al portapapeles:", e);
+                }
+            });
+        });
+
+        // Enviar Formulario de Cálculo
+        formCalculo.addEventListener("submit", async function(e) {
+            e.preventDefault();
+            limpiarAlertas();
+
+            const monto = montoDepositado.value.trim();
+            if (!monto || parseFloat(monto) <= 0) {
+                mostrarAlerta("Por favor ingrese un monto neto depositado mayor a cero.", "warning");
+                montoDepositado.focus();
+                return;
+            }
+
+            const payload = {
+                monto_depositado: monto,
+                tasa_iva: tasaIva.value || "16",
+                ret_iva: retIva.value || "0",
+                ret_isr: retIsr.value || "0",
+                cliente_etiqueta: clienteEtiqueta.value.trim(),
+                regimen: regimenFiscal.value,
+                guardar: checkGuardar.checked
+            };
+
+            btnCalcular.disabled = true;
+            btnCalcular.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Calculando...';
+
+            try {
+                const response = await fetch("/api/calcular", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || "Ocurrió un error al procesar el cálculo.");
+                }
+
+                // Actualizar Desglose
+                actualizarDesglose(data);
+
+                // Actualizar Historial si fue guardado
+                if (payload.guardar && data.historial) {
+                    renderizarHistorial(data.historial);
+                    mostrarAlerta("Cálculo procesado y guardado exitosamente en el historial.", "success");
+                }
+
+            } catch (error) {
+                mostrarAlerta(error.message, "danger");
+            } finally {
+                btnCalcular.disabled = false;
+                btnCalcular.innerHTML = '<i class="bi bi-calculator"></i> Calcular y Guardar en Historial';
+            }
+        });
+    </script>
+</body>
+</html>
