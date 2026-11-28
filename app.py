@@ -1,7 +1,7 @@
 import csv
 import io
 import sqlite3
-from flask import Flask, jsonify, render_template, request, send_file
+from flask import Flask, jsonify, redirect, render_template, request, send_file
 import openpyxl
 from openpyxl.styles import Alignment, Font, PatternFill
 
@@ -160,6 +160,10 @@ def api_eliminar_perfil(id_perfil: int):
 def exportar_excel():
     historial = obtener_historial()
 
+    # Si el historial está vacío, redirigir con alerta amigable
+    if not historial:
+        return redirect("/?alerta_vacio=1")
+
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Historial CFDI"
@@ -172,11 +176,13 @@ def exportar_excel():
         "% IVA",
         "% Ret. IVA",
         "% Ret. ISR",
+        "Factor Divisor Aplicado",
         "Subtotal Base",
         "IVA Trasladado",
         "Retención IVA",
         "Retención ISR",
         "Total Neto",
+        "Observación de Redondeo",
     ]
     ws.append(encabezados)
 
@@ -193,36 +199,63 @@ def exportar_excel():
 
     format_moneda = "$#,##0.00"
     format_porcentaje = "0.00##"
-    columnas_dinero = [4, 8, 9, 10, 11, 12]
-    columnas_tasa = [5, 6, 7]
+    format_factor = "0.000000"
 
     for item in historial:
+        row_num = ws.max_row + 1
+        tasa_iva = float(item["tasa_iva"])
+        ret_iva = float(item["ret_iva"])
+        ret_isr = float(item["ret_isr"])
+        factor = round(1.0 + (tasa_iva - ret_iva - ret_isr) / 100.0, 6)
+        observacion = (
+            "Ajuste ±$0.01 aplicado"
+            if item["ajuste_aplicado"]
+            else "Cálculo exacto"
+        )
+
         fila = [
             item["fecha"],
             item["cliente_etiqueta"] or "Sin etiqueta",
             item["regimen"] or "Personalizado",
             float(item["monto_depositado"]),
-            float(item["tasa_iva"]),
-            float(item["ret_iva"]),
-            float(item["ret_isr"]),
+            tasa_iva,
+            ret_iva,
+            ret_isr,
+            factor,
             float(item["subtotal"]),
-            float(item["iva_trasladado"]),
-            float(item["retencion_iva"]),
-            float(item["retencion_isr"]),
-            float(item["neto_resultante"]),
+            f"=ROUND(I{row_num}*E{row_num}/100, 2)",
+            f"=ROUND(I{row_num}*F{row_num}/100, 2)",
+            f"=ROUND(I{row_num}*G{row_num}/100, 2)",
+            f"=I{row_num}+J{row_num}-K{row_num}-L{row_num}",
+            observacion,
         ]
         ws.append(fila)
-        row_num = ws.max_row
-        for c_idx in columnas_dinero:
-            ws.cell(row=row_num, column=c_idx).number_format = format_moneda
-        for c_idx in columnas_tasa:
-            ws.cell(row=row_num, column=c_idx).number_format = format_porcentaje
+
+        # Formatos numéricos de moneda y porcentajes
+        ws.cell(row=row_num, column=4).number_format = format_moneda
+        ws.cell(row=row_num, column=5).number_format = format_porcentaje
+        ws.cell(row=row_num, column=6).number_format = format_porcentaje
+        ws.cell(row=row_num, column=7).number_format = format_porcentaje
+        ws.cell(row=row_num, column=8).number_format = format_factor
+        ws.cell(row=row_num, column=9).number_format = format_moneda
+        ws.cell(row=row_num, column=10).number_format = format_moneda
+        ws.cell(row=row_num, column=11).number_format = format_moneda
+        ws.cell(row=row_num, column=12).number_format = format_moneda
+        ws.cell(row=row_num, column=13).number_format = format_moneda
+        ws.cell(row=row_num, column=14).alignment = Alignment(horizontal="center")
 
     # Ajuste automático del ancho de columnas
     for col in ws.columns:
-        max_len = max(len(str(cell.value or "")) for cell in col)
+        max_len = 0
+        for cell in col:
+            val_str = str(cell.value or "")
+            # Las fórmulas pueden ser más largas que su resultado, calculamos ancho razonable
+            if val_str.startswith("="):
+                max_len = max(max_len, 14)
+            else:
+                max_len = max(max_len, len(val_str))
         col_letter = col[0].column_letter
-        ws.column_dimensions[col_letter].width = max(max_len + 4, 13)
+        ws.column_dimensions[col_letter].width = max(max_len + 4, 14)
 
     output = io.BytesIO()
     wb.save(output)
@@ -240,6 +273,9 @@ def exportar_excel():
 def exportar_csv():
     historial = obtener_historial()
 
+    if not historial:
+        return redirect("/?alerta_vacio=1")
+
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(
@@ -251,29 +287,42 @@ def exportar_csv():
             "% IVA",
             "% Ret. IVA",
             "% Ret. ISR",
+            "Factor Divisor Aplicado",
             "Subtotal Base",
             "IVA Trasladado",
             "Retención IVA",
             "Retención ISR",
             "Total Neto",
+            "Observación de Redondeo",
         ]
     )
 
     for item in historial:
+        tasa_iva = float(item["tasa_iva"])
+        ret_iva = float(item["ret_iva"])
+        ret_isr = float(item["ret_isr"])
+        factor = round(1.0 + (tasa_iva - ret_iva - ret_isr) / 100.0, 6)
+        observacion = (
+            "Ajuste ±$0.01 aplicado"
+            if item["ajuste_aplicado"]
+            else "Cálculo exacto"
+        )
         writer.writerow(
             [
                 item["fecha"],
                 item["cliente_etiqueta"] or "Sin etiqueta",
                 item["regimen"] or "Personalizado",
                 f"{float(item['monto_depositado']):.2f}",
-                f"{float(item['tasa_iva']):.4f}",
-                f"{float(item['ret_iva']):.4f}",
-                f"{float(item['ret_isr']):.4f}",
+                f"{tasa_iva:.4f}",
+                f"{ret_iva:.4f}",
+                f"{ret_isr:.4f}",
+                f"{factor:.6f}",
                 f"{float(item['subtotal']):.2f}",
                 f"{float(item['iva_trasladado']):.2f}",
                 f"{float(item['retencion_iva']):.2f}",
                 f"{float(item['retencion_isr']):.2f}",
                 f"{float(item['neto_resultante']):.2f}",
+                observacion,
             ]
         )
 

@@ -131,7 +131,6 @@ class TestDatabaseYApp(unittest.TestCase):
         self.assertEqual(del_response_404.status_code, 404)
 
     def test_api_perfiles_endpoints(self):
-        # Crear perfil
         nombre_p = "Perfil API Test"
         payload = {
             "nombre": nombre_p,
@@ -145,26 +144,23 @@ class TestDatabaseYApp(unittest.TestCase):
         self.assertTrue(post_data["success"])
         nuevo_id = post_data["id"]
 
-        # GET perfiles
         get_resp = self.client.get("/api/perfiles")
         self.assertEqual(get_resp.status_code, 200)
         perfiles = get_resp.get_json()
         self.assertTrue(any(p["id"] == nuevo_id for p in perfiles))
 
-        # Intento de duplicado debe retornar 400
         dup_resp = self.client.post("/api/perfiles", json=payload)
         self.assertEqual(dup_resp.status_code, 400)
 
-        # DELETE perfil
         del_resp = self.client.delete(f"/api/perfiles/{nuevo_id}")
         self.assertEqual(del_resp.status_code, 200)
         del_data = del_resp.get_json()
         self.assertTrue(del_data["success"])
 
     def test_exportar_excel(self):
-        # Guardar al menos un registro para probar exportación
+        # Guardar un registro para asegurar contenido
         database.guardar_calculo(
-            cliente_etiqueta="Cliente Excel Test",
+            cliente_etiqueta="Cliente Auditoria",
             regimen="Honorarios",
             monto_depositado="5000.00",
             tasa_iva="16",
@@ -186,34 +182,74 @@ class TestDatabaseYApp(unittest.TestCase):
         )
         self.assertIn("application/vnd.openxmlformats", response.content_type)
 
-        # Cargar el libro en memoria para verificar integridad
         wb = openpyxl.load_workbook(io.BytesIO(response.data))
         ws = wb.active
         self.assertEqual(ws.title, "Historial CFDI")
 
-        # Verificar encabezados y negrita
+        # Verificar encabezados
         header_vals = [cell.value for cell in ws[1]]
+        self.assertIn("Factor Divisor Aplicado", header_vals)
+        self.assertIn("Observación de Redondeo", header_vals)
         self.assertIn("Subtotal Base", header_vals)
         self.assertIn("Total Neto", header_vals)
         self.assertTrue(ws.cell(row=1, column=1).font.bold)
 
-        # Verificar formato numérico de moneda ($#,##0.00) en fila 2 columna 4
-        formato_monto = ws.cell(row=2, column=4).number_format
-        self.assertEqual(formato_monto, "$#,##0.00")
+        # Fila 2: Verificar fórmulas de Excel dinámicas
+        fila2_iva_formula = ws.cell(row=2, column=10).value
+        fila2_ret_iva_formula = ws.cell(row=2, column=11).value
+        fila2_ret_isr_formula = ws.cell(row=2, column=12).value
+        fila2_neto_formula = ws.cell(row=2, column=13).value
+        fila2_observacion = ws.cell(row=2, column=14).value
+
+        self.assertEqual(fila2_iva_formula, "=ROUND(I2*E2/100, 2)")
+        self.assertEqual(fila2_ret_iva_formula, "=ROUND(I2*F2/100, 2)")
+        self.assertEqual(fila2_ret_isr_formula, "=ROUND(I2*G2/100, 2)")
+        self.assertEqual(fila2_neto_formula, "=I2+J2-K2-L2")
+        self.assertIn(fila2_observacion, ["Cálculo exacto", "Ajuste ±$0.01 aplicado"])
+
+        # Formato numérico de factor y moneda
+        self.assertEqual(ws.cell(row=2, column=8).number_format, "0.000000")
+        self.assertEqual(ws.cell(row=2, column=4).number_format, "$#,##0.00")
+        self.assertEqual(ws.cell(row=2, column=9).number_format, "$#,##0.00")
+
+    def test_exportar_excel_historial_vacio(self):
+        # Vaciar historial temporalmente para probar redirección con alerta
+        with database.obtener_conexion() as conn:
+            conn.execute("DELETE FROM historial_calculos")
+            conn.commit()
+
+        response = self.client.get("/exportar/excel")
+        # Debe redirigir con alerta_vacio=1
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/?alerta_vacio=1", response.headers.get("Location"))
 
     def test_exportar_csv(self):
+        # Guardar cálculo para probar CSV
+        database.guardar_calculo(
+            cliente_etiqueta="Cliente CSV Test",
+            regimen="Honorarios",
+            monto_depositado="5000.00",
+            tasa_iva="16",
+            ret_iva="10.6667",
+            ret_isr="10",
+            subtotal="5263.16",
+            iva_trasladado="842.11",
+            retencion_iva="561.42",
+            retencion_isr="526.32",
+            neto_resultante="5000.00",
+            ajuste_aplicado=False,
+        )
+
         response = self.client.get("/exportar/csv")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.headers.get("Content-Disposition"),
             "attachment; filename=Historial_PiraCalc.csv",
         )
-        # Comprobar BOM UTF-8 (\xef\xbb\xbf)
         self.assertTrue(response.data.startswith(b"\xef\xbb\xbf"))
         decoded_text = response.data.decode("utf-8-sig")
-        self.assertIn("Régimen", decoded_text)
-        self.assertIn("Retención IVA", decoded_text)
-        self.assertIn("Subtotal Base", decoded_text)
+        self.assertIn("Factor Divisor Aplicado", decoded_text)
+        self.assertIn("Observación de Redondeo", decoded_text)
 
 
 if __name__ == "__main__":

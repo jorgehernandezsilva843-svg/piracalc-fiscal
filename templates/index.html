@@ -351,11 +351,11 @@
                 </div>
                 <!-- Botones de Descarga Excel y CSV -->
                 <div class="d-flex align-items-center gap-2">
-                    <a href="/exportar/excel" class="btn btn-sm btn-outline-success d-flex align-items-center gap-1 shadow-sm" title="Descargar historial en formato Excel (.xlsx)">
+                    <a href="/exportar/excel" id="btnExportarExcel" class="btn btn-sm btn-outline-success d-flex align-items-center gap-1 shadow-sm" title="Descargar historial en formato Excel (.xlsx)">
                         <i class="bi bi-file-earmark-excel"></i>
                         <span>Exportar Excel (.xlsx)</span>
                     </a>
-                    <a href="/exportar/csv" class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1 shadow-sm" title="Descargar historial en formato CSV (.csv)">
+                    <a href="/exportar/csv" id="btnExportarCsv" class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1 shadow-sm" title="Descargar historial en formato CSV (.csv)">
                         <i class="bi bi-filetype-csv"></i>
                         <span>Exportar CSV</span>
                     </a>
@@ -924,6 +924,33 @@
                 btnCalcular.innerHTML = '<i class="bi bi-calculator"></i> Calcular y Guardar en Historial';
             }
         });
+
+        // Verificación de historial vacío al exportar
+        const btnExportarExcel = document.getElementById("btnExportarExcel");
+        const btnExportarCsv = document.getElementById("btnExportarCsv");
+
+        function verificarHistorialVacio(e) {
+            const tieneFilaVacia = tbodyHistorial && tbodyHistorial.querySelector("#filaSinRegistros");
+            const contadorCero = badgeTotalHistorial && (badgeTotalHistorial.textContent.trim() === "0" || badgeTotalHistorial.textContent.trim() === "");
+            if (tieneFilaVacia || contadorCero) {
+                e.preventDefault();
+                mostrarAlerta("Primero realiza y guarda al menos un cálculo en el historial", "warning");
+            }
+        }
+
+        if (btnExportarExcel) {
+            btnExportarExcel.addEventListener("click", verificarHistorialVacio);
+        }
+        if (btnExportarCsv) {
+            btnExportarCsv.addEventListener("click", verificarHistorialVacio);
+        }
+
+        // Mostrar alerta si el backend redirigió por historial vacío
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.has("alerta_vacio")) {
+            mostrarAlerta("Primero realiza y guarda al menos un cálculo en el historial", "warning");
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
     </script>
 </body>
 </html>
