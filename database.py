@@ -12,7 +12,7 @@ def obtener_conexion() -> sqlite3.Connection:
 
 
 def inicializar_db() -> None:
-    """Crea la tabla historial_calculos si no existe."""
+    """Crea las tablas historial_calculos y perfiles_fiscales si no existen."""
     with obtener_conexion() as conn:
         cursor = conn.cursor()
         cursor.execute(
@@ -32,6 +32,17 @@ def inicializar_db() -> None:
                 retencion_isr REAL,
                 neto_resultante REAL,
                 ajuste_aplicado INTEGER DEFAULT 0
+            )
+            """
+        )
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS perfiles_fiscales (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                nombre TEXT UNIQUE NOT NULL,
+                tasa_iva TEXT NOT NULL,
+                ret_iva TEXT NOT NULL,
+                ret_isr TEXT NOT NULL
             )
             """
         )
@@ -145,6 +156,61 @@ def eliminar_calculo(id_calculo: int) -> bool:
     with obtener_conexion() as conn:
         cursor = conn.cursor()
         cursor.execute("DELETE FROM historial_calculos WHERE id = ?", (id_calculo,))
+        conn.commit()
+        return cursor.rowcount > 0
+
+
+def guardar_perfil(
+    nombre: str, tasa_iva: str, ret_iva: str, ret_isr: str
+) -> int:
+    """Guarda una plantilla de perfil fiscal con tasas personalizadas."""
+    with obtener_conexion() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            INSERT INTO perfiles_fiscales (nombre, tasa_iva, ret_iva, ret_isr)
+            VALUES (?, ?, ?, ?)
+            """,
+            (
+                str(nombre).strip(),
+                str(tasa_iva).strip(),
+                str(ret_iva).strip(),
+                str(ret_isr).strip(),
+            ),
+        )
+        conn.commit()
+        return cursor.lastrowid
+
+
+def obtener_perfiles() -> List[Dict[str, Any]]:
+    """Obtiene todos los perfiles fiscales registrados."""
+    with obtener_conexion() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT id, nombre, tasa_iva, ret_iva, ret_isr
+            FROM perfiles_fiscales
+            ORDER BY id ASC
+            """
+        )
+        filas = cursor.fetchall()
+        return [
+            {
+                "id": fila["id"],
+                "nombre": fila["nombre"],
+                "tasa_iva": fila["tasa_iva"],
+                "ret_iva": fila["ret_iva"],
+                "ret_isr": fila["ret_isr"],
+            }
+            for fila in filas
+        ]
+
+
+def eliminar_perfil(id_perfil: int) -> bool:
+    """Elimina un perfil fiscal por su ID. Retorna True si se eliminó algún registro."""
+    with obtener_conexion() as conn:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM perfiles_fiscales WHERE id = ?", (id_perfil,))
         conn.commit()
         return cursor.rowcount > 0
 

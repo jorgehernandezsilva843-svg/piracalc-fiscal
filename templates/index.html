@@ -71,13 +71,13 @@
             border-radius: 6px;
             font-weight: 500;
         }
-        .stat-banner {
-            background: linear-gradient(135deg, var(--pc-primary), var(--pc-primary-dark));
-            color: white;
-            border-radius: 12px;
+        .btn-guardar-perfil {
+            font-size: 0.82rem;
+            text-decoration: none;
+            transition: color 0.15s ease-in-out;
         }
-        .toast-container {
-            z-index: 1080;
+        .btn-guardar-perfil:hover {
+            text-decoration: underline;
         }
     </style>
 </head>
@@ -126,44 +126,64 @@
                                 </div>
                             </div>
 
-                            <!-- Selector de Régimen Fiscal -->
+                            <!-- Selector de Régimen Fiscal con Sección Dinámica de Perfiles Guardados -->
                             <div class="mb-3">
                                 <label for="regimenFiscal" class="form-label fw-semibold text-secondary small">
                                     Régimen Fiscal / Operación <span class="text-danger">*</span>
                                 </label>
                                 <select class="form-select" id="regimenFiscal" required>
-                                    <option value="Honorarios / Servicios Profesionales" selected>Honorarios / Servicios Profesionales</option>
-                                    <option value="Arrendamiento de Inmuebles">Arrendamiento de Inmuebles</option>
-                                    <option value="RESICO (Servicios a Persona Moral)">RESICO (Servicios a Persona Moral)</option>
-                                    <option value="RESICO (Venta de Bienes a Persona Moral)">RESICO (Venta de Bienes a Persona Moral)</option>
-                                    <option value="Régimen Especial / Personalizado (ej. ISR 1.50%)">Régimen Especial / Personalizado (ej. ISR 1.50%)</option>
+                                    <optgroup label="Regímenes Oficiales">
+                                        <option value="Honorarios / Servicios Profesionales" selected>Honorarios / Servicios Profesionales</option>
+                                        <option value="Arrendamiento de Inmuebles">Arrendamiento de Inmuebles</option>
+                                        <option value="RESICO (Servicios a Persona Moral)">RESICO (Servicios a Persona Moral)</option>
+                                        <option value="RESICO (Venta de Bienes a Persona Moral)">RESICO (Venta de Bienes a Persona Moral)</option>
+                                        <option value="Régimen Especial / Personalizado (ej. ISR 1.50%)">Régimen Especial / Personalizado (ej. ISR 1.50%)</option>
+                                    </optgroup>
+                                    <optgroup label="Mis Perfiles Guardados" id="optgroupPerfiles">
+                                        {% if perfiles %}
+                                            {% for p in perfiles %}
+                                            <option value="{{ p.nombre }}" data-iva="{{ p.tasa_iva }}" data-ret-iva="{{ p.ret_iva }}" data-ret-isr="{{ p.ret_isr }}">
+                                                {{ p.nombre }}
+                                            </option>
+                                            {% endfor %}
+                                        {% endif %}
+                                    </optgroup>
                                 </select>
                                 <div class="form-text">
-                                    <i class="bi bi-info-circle"></i> Autocompleta tasas fiscales comunes; ajusta si lo requieres.
+                                    <i class="bi bi-info-circle"></i> Autocompleta tasas fiscales comunes o tus perfiles guardados.
                                 </div>
                             </div>
 
-                            <!-- Tasas Fiscales Editables -->
-                            <div class="row g-2 mb-3">
-                                <div class="col-4">
-                                    <label for="tasaIva" class="form-label fw-semibold text-secondary small text-nowrap">IVA (%)</label>
-                                    <div class="input-group input-group-sm">
-                                        <input type="number" step="0.0001" min="0" max="100" class="form-control text-end fw-semibold" id="tasaIva" value="16" required>
-                                        <span class="input-group-text bg-light">%</span>
-                                    </div>
+                            <!-- Tasas Fiscales Editables + Botón Guardar como Perfil -->
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-semibold text-secondary small">Tasas y Retenciones (%)</span>
+                                    <button type="button" class="btn btn-link btn-guardar-perfil p-0 text-primary d-flex align-items-center gap-1" id="btnAbrirModalPerfil">
+                                        <i class="bi bi-bookmark-plus"></i>
+                                        <span>Guardar estas tasas como perfil</span>
+                                    </button>
                                 </div>
-                                <div class="col-4">
-                                    <label for="retIva" class="form-label fw-semibold text-secondary small text-nowrap">Ret. IVA (%)</label>
-                                    <div class="input-group input-group-sm">
-                                        <input type="number" step="0.0001" min="0" max="100" class="form-control text-end fw-semibold" id="retIva" value="10.6667" required>
-                                        <span class="input-group-text bg-light">%</span>
+                                <div class="row g-2">
+                                    <div class="col-4">
+                                        <label for="tasaIva" class="form-label text-muted small text-nowrap mb-1">IVA (%)</label>
+                                        <div class="input-group input-group-sm">
+                                            <input type="number" step="0.0001" min="0" max="100" class="form-control text-end fw-semibold" id="tasaIva" value="16" required>
+                                            <span class="input-group-text bg-light">%</span>
+                                        </div>
                                     </div>
-                                </div>
-                                <div class="col-4">
-                                    <label for="retIsr" class="form-label fw-semibold text-secondary small text-nowrap">Ret. ISR (%)</label>
-                                    <div class="input-group input-group-sm">
-                                        <input type="number" step="0.0001" min="0" max="100" class="form-control text-end fw-semibold" id="retIsr" value="10" required>
-                                        <span class="input-group-text bg-light">%</span>
+                                    <div class="col-4">
+                                        <label for="retIva" class="form-label text-muted small text-nowrap mb-1">Ret. IVA (%)</label>
+                                        <div class="input-group input-group-sm">
+                                            <input type="number" step="0.0001" min="0" max="100" class="form-control text-end fw-semibold" id="retIva" value="10.6667" required>
+                                            <span class="input-group-text bg-light">%</span>
+                                        </div>
+                                    </div>
+                                    <div class="col-4">
+                                        <label for="retIsr" class="form-label text-muted small text-nowrap mb-1">Ret. ISR (%)</label>
+                                        <div class="input-group input-group-sm">
+                                            <input type="number" step="0.0001" min="0" max="100" class="form-control text-end fw-semibold" id="retIsr" value="10" required>
+                                            <span class="input-group-text bg-light">%</span>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -321,16 +341,24 @@
             </div>
         </div>
 
-        <!-- SECCIÓN INFERIOR: Historial de Cálculos -->
+        <!-- SECCIÓN INFERIOR: Historial de Cálculos con Botones de Exportación -->
         <div class="card">
-            <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3">
                 <div class="d-flex align-items-center gap-2">
                     <i class="bi bi-clock-history text-primary fs-5"></i>
-                    <span class="fs-6">Historial de Cálculos Guardados</span>
+                    <span class="fs-6 fw-bold">Historial de Cálculos</span>
                     <span class="badge bg-secondary rounded-pill" id="badgeTotalHistorial">{{ historial|length }}</span>
                 </div>
-                <div class="small text-muted">
-                    <i class="bi bi-database me-1"></i> Base de datos SQLite local (<code>piracalc.db</code>)
+                <!-- Botones de Descarga Excel y CSV -->
+                <div class="d-flex align-items-center gap-2">
+                    <a href="/exportar/excel" class="btn btn-sm btn-outline-success d-flex align-items-center gap-1 shadow-sm" title="Descargar historial en formato Excel (.xlsx)">
+                        <i class="bi bi-file-earmark-excel"></i>
+                        <span>Exportar Excel (.xlsx)</span>
+                    </a>
+                    <a href="/exportar/csv" class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1 shadow-sm" title="Descargar historial en formato CSV (.csv)">
+                        <i class="bi bi-filetype-csv"></i>
+                        <span>Exportar CSV</span>
+                    </a>
                 </div>
             </div>
             <div class="card-body p-0">
@@ -407,6 +435,53 @@
 
     </main>
 
+    <!-- Modal para Guardar Perfil Fiscal Personalizado -->
+    <div class="modal fade" id="modalGuardarPerfil" tabindex="-1" aria-labelledby="modalGuardarPerfilLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fs-6 fw-bold text-dark" id="modalGuardarPerfilLabel">
+                        <i class="bi bi-bookmark-star text-primary me-2"></i>Guardar Perfil Fiscal Personalizado
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <form id="formPerfil">
+                    <div class="modal-body">
+                        <div id="modalPerfilError" class="alert alert-danger py-2 d-none small"></div>
+                        <div class="mb-3">
+                            <label for="nombrePerfil" class="form-label fw-semibold small text-secondary">Nombre de la Plantilla / Perfil <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="nombrePerfil" placeholder="ej. Honorarios Especiales 8% ISR" required>
+                            <div class="form-text small">Este nombre aparecerá en el selector de regímenes bajo 'Mis Perfiles Guardados'.</div>
+                        </div>
+                        <div class="p-3 bg-light rounded-3 border small">
+                            <div class="fw-semibold text-dark mb-2"><i class="bi bi-info-circle me-1"></i>Tasas a guardar con este perfil:</div>
+                            <div class="row text-center g-2">
+                                <div class="col-4">
+                                    <div class="text-muted">IVA</div>
+                                    <strong id="previewTasaIva" class="text-dark fs-6">16%</strong>
+                                </div>
+                                <div class="col-4">
+                                    <div class="text-muted">Ret. IVA</div>
+                                    <strong id="previewRetIva" class="text-dark fs-6">10.6667%</strong>
+                                </div>
+                                <div class="col-4">
+                                    <div class="text-muted">Ret. ISR</div>
+                                    <strong id="previewRetIsr" class="text-dark fs-6">10%</strong>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" id="btnGuardarPerfilModal" class="btn btn-primary btn-sm d-flex align-items-center gap-1">
+                            <i class="bi bi-check-lg"></i> Guardar Perfil
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <!-- Footer -->
     <footer class="bg-white border-top py-3 mt-auto">
         <div class="container-xl text-center text-muted small">
@@ -427,6 +502,9 @@
             "Régimen Especial / Personalizado (ej. ISR 1.50%)": { iva: "16", ret_iva: "10.6667", ret_isr: "1.50" }
         };
 
+        // Perfiles personalizados cargados desde el servidor
+        let perfilesPersonalizados = {{ perfiles | tojson }};
+
         // Almacén en memoria de los valores exactos para copiar
         const valoresExactos = {
             valSubtotal: "0.00",
@@ -439,6 +517,7 @@
         // Elementos DOM
         const formCalculo = document.getElementById("formCalculo");
         const regimenFiscal = document.getElementById("regimenFiscal");
+        const optgroupPerfiles = document.getElementById("optgroupPerfiles");
         const tasaIva = document.getElementById("tasaIva");
         const retIva = document.getElementById("retIva");
         const retIsr = document.getElementById("retIsr");
@@ -463,6 +542,18 @@
         const badgeTotalHistorial = document.getElementById("badgeTotalHistorial");
         const alertContainer = document.getElementById("alertContainer");
 
+        // Elementos del Modal de Perfil
+        const btnAbrirModalPerfil = document.getElementById("btnAbrirModalPerfil");
+        const modalGuardarPerfilEl = document.getElementById("modalGuardarPerfil");
+        const modalGuardarPerfil = new bootstrap.Modal(modalGuardarPerfilEl);
+        const formPerfil = document.getElementById("formPerfil");
+        const nombrePerfil = document.getElementById("nombrePerfil");
+        const modalPerfilError = document.getElementById("modalPerfilError");
+        const previewTasaIva = document.getElementById("previewTasaIva");
+        const previewRetIva = document.getElementById("previewRetIva");
+        const previewRetIsr = document.getElementById("previewRetIsr");
+        const btnGuardarPerfilModal = document.getElementById("btnGuardarPerfilModal");
+
         // Formateador de moneda
         const formatoMoneda = new Intl.NumberFormat('es-MX', {
             style: 'currency',
@@ -473,11 +564,108 @@
 
         // Evento al cambiar selector de régimen: autocompletar pero permitir edición
         regimenFiscal.addEventListener("change", function() {
+            // Verificar si es uno de los regímenes predefinidos
             const config = REGIMENES[this.value];
             if (config) {
                 tasaIva.value = config.iva;
                 retIva.value = config.ret_iva;
                 retIsr.value = config.ret_isr;
+                return;
+            }
+
+            // O si es uno de los perfiles guardados
+            const optSeleccionada = this.options[this.selectedIndex];
+            if (optSeleccionada && optSeleccionada.dataset.iva !== undefined) {
+                tasaIva.value = optSeleccionada.dataset.iva;
+                retIva.value = optSeleccionada.dataset.retIva;
+                retIsr.value = optSeleccionada.dataset.retIsr;
+                return;
+            }
+
+            // Búsqueda en el array de perfiles
+            const perfilEncontrado = perfilesPersonalizados.find(p => p.nombre === this.value);
+            if (perfilEncontrado) {
+                tasaIva.value = perfilEncontrado.tasa_iva;
+                retIva.value = perfilEncontrado.ret_iva;
+                retIsr.value = perfilEncontrado.ret_isr;
+            }
+        });
+
+        // Renderizar dinámicamente el optgroup de perfiles
+        function actualizarOptgroupPerfiles(perfiles) {
+            perfilesPersonalizados = perfiles;
+            optgroupPerfiles.innerHTML = "";
+            perfiles.forEach(p => {
+                const opt = document.createElement("option");
+                opt.value = p.nombre;
+                opt.dataset.iva = p.tasa_iva;
+                opt.dataset.retIva = p.ret_iva;
+                opt.dataset.retIsr = p.ret_isr;
+                opt.textContent = p.nombre;
+                optgroupPerfiles.appendChild(opt);
+            });
+        }
+
+        // Abrir Modal de Guardar Perfil con los valores actuales en preview
+        btnAbrirModalPerfil.addEventListener("click", function() {
+            modalPerfilError.classList.add("d-none");
+            modalPerfilError.textContent = "";
+            nombrePerfil.value = "";
+
+            previewTasaIva.textContent = (tasaIva.value || "0") + "%";
+            previewRetIva.textContent = (retIva.value || "0") + "%";
+            previewRetIsr.textContent = (retIsr.value || "0") + "%";
+
+            modalGuardarPerfil.show();
+            setTimeout(() => nombrePerfil.focus(), 500);
+        });
+
+        // Enviar formulario para guardar perfil personalizado
+        formPerfil.addEventListener("submit", async function(e) {
+            e.preventDefault();
+            const nombre = nombrePerfil.value.trim();
+            if (!nombre) {
+                modalPerfilError.textContent = "Por favor ingrese un nombre para el perfil.";
+                modalPerfilError.classList.remove("d-none");
+                return;
+            }
+
+            btnGuardarPerfilModal.disabled = true;
+            btnGuardarPerfilModal.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Guardando...';
+
+            try {
+                const resp = await fetch("/api/perfiles", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        nombre: nombre,
+                        tasa_iva: tasaIva.value || "0",
+                        ret_iva: retIva.value || "0",
+                        ret_isr: retIsr.value || "0"
+                    })
+                });
+
+                const data = await resp.json();
+                if (!resp.ok) {
+                    throw new Error(data.error || "Error al guardar el perfil.");
+                }
+
+                // Actualizar optgroup
+                actualizarOptgroupPerfiles(data.perfiles);
+
+                // Seleccionar el nuevo perfil
+                regimenFiscal.value = nombre;
+
+                // Cerrar modal
+                modalGuardarPerfil.hide();
+                mostrarAlerta(`Perfil fiscal <strong>"${nombre}"</strong> guardado correctamente.`, "success");
+
+            } catch (err) {
+                modalPerfilError.textContent = err.message;
+                modalPerfilError.classList.remove("d-none");
+            } finally {
+                btnGuardarPerfilModal.disabled = false;
+                btnGuardarPerfilModal.innerHTML = '<i class="bi bi-check-lg"></i> Guardar Perfil';
             }
         });
 

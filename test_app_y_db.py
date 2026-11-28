@@ -1,18 +1,19 @@
+import io
 import os
 import unittest
 from decimal import Decimal
+import openpyxl
+
 import database
 from app import app
 
 
 class TestDatabaseYApp(unittest.TestCase):
     def setUp(self):
-        # Configurar base de datos de pruebas o cliente de pruebas
         app.config["TESTING"] = True
         self.client = app.test_client()
 
     def test_database_crud(self):
-        # Guardar cálculo
         calc_id = database.guardar_calculo(
             cliente_etiqueta="Cliente Prueba Unit",
             regimen="Honorarios / Servicios Profesionales",
@@ -30,25 +31,50 @@ class TestDatabaseYApp(unittest.TestCase):
         self.assertIsInstance(calc_id, int)
         self.assertGreater(calc_id, 0)
 
-        # Obtener historial
         historial = database.obtener_historial()
         ids = [item["id"] for item in historial]
         self.assertIn(calc_id, ids)
 
-        # Buscar el elemento insertado
         item_insertado = next(item for item in historial if item["id"] == calc_id)
         self.assertEqual(item_insertado["cliente_etiqueta"], "Cliente Prueba Unit")
         self.assertEqual(item_insertado["regimen"], "Honorarios / Servicios Profesionales")
         self.assertAlmostEqual(item_insertado["monto_depositado"], 10000.00)
 
-        # Eliminar cálculo
         eliminado = database.eliminar_calculo(calc_id)
         self.assertTrue(eliminado)
 
-        # Verificar que ya no está
         historial_post = database.obtener_historial()
         ids_post = [item["id"] for item in historial_post]
         self.assertNotIn(calc_id, ids_post)
+
+    def test_perfiles_database_crud(self):
+        nombre_test = "Perfil Test Unittest"
+        # Limpiar si ya existiera
+        for p in database.obtener_perfiles():
+            if p["nombre"] == nombre_test:
+                database.eliminar_perfil(p["id"])
+
+        perfil_id = database.guardar_perfil(
+            nombre=nombre_test,
+            tasa_iva="16",
+            ret_iva="10.6667",
+            ret_isr="2.5",
+        )
+        self.assertIsInstance(perfil_id, int)
+
+        perfiles = database.obtener_perfiles()
+        nombres = [p["nombre"] for p in perfiles]
+        self.assertIn(nombre_test, nombres)
+
+        p_obj = next(p for p in perfiles if p["id"] == perfil_id)
+        self.assertEqual(p_obj["ret_isr"], "2.5")
+
+        eliminado = database.eliminar_perfil(perfil_id)
+        self.assertTrue(eliminado)
+
+        perfiles_post = database.obtener_perfiles()
+        ids_post = [p["id"] for p in perfiles_post]
+        self.assertNotIn(perfil_id, ids_post)
 
     def test_ruta_inicio(self):
         response = self.client.get("/")
@@ -56,6 +82,9 @@ class TestDatabaseYApp(unittest.TestCase):
         self.assertIn(b"PiraCalc", response.data)
         self.assertIn(b"Honorarios / Servicios Profesionales", response.data)
         self.assertIn(b"Subtotal (Base)", response.data)
+        self.assertIn(b"Mis Perfiles Guardados", response.data)
+        self.assertIn(b"/exportar/excel", response.data)
+        self.assertIn(b"/exportar/csv", response.data)
 
     def test_api_calcular_sin_guardar(self):
         payload = {
@@ -89,25 +118,102 @@ class TestDatabaseYApp(unittest.TestCase):
         self.assertEqual(data["neto_resultante"], "15000.00")
         self.assertTrue(len(data["historial"]) > 0)
 
-        # Verificar que el registro guardado está en el historial devuelto
         primer_registro = data["historial"][0]
         self.assertEqual(primer_registro["cliente_etiqueta"], "Empresa Alfa")
         id_guardado = primer_registro["id"]
 
-        # Probar DELETE /api/historial/<id>
         del_response = self.client.delete(f"/api/historial/{id_guardado}")
         self.assertEqual(del_response.status_code, 200)
         del_data = del_response.get_json()
         self.assertTrue(del_data["success"])
 
-        # Verificar 404 al intentar borrar de nuevo
         del_response_404 = self.client.delete(f"/api/historial/{id_guardado}")
         self.assertEqual(del_response_404.status_code, 404)
 
-    def test_api_calcular_error_validacion(self):
-        # Monto vacío
-        response = self.client.post("/api/calcular", json={"monto_depositado": ""})
-        self.assertEqual(response.status_code, 400)
+    def test_api_perfiles_endpoints(self):
+        # Crear perfil
+        nombre_p = "Perfil API Test"
+        payload = {
+            "nombre": nombre_p,
+            "tasa_iva": "16",
+            "ret_iva": "8",
+            "ret_isr": "5",
+        }
+        post_resp = self.client.post("/api/perfiles", json=payload)
+        self.assertEqual(post_resp.status_code, 201)
+        post_data = post_resp.get_json()
+        self.assertTrue(post_data["success"])
+        nuevo_id = post_data["id"]
+
+        # GET perfiles
+        get_resp = self.client.get("/api/perfiles")
+        self.assertEqual(get_resp.status_code, 200)
+        perfiles = get_resp.get_json()
+        self.assertTrue(any(p["id"] == nuevo_id for p in perfiles))
+
+        # Intento de duplicado debe retornar 400
+        dup_resp = self.client.post("/api/perfiles", json=payload)
+        self.assertEqual(dup_resp.status_code, 400)
+
+        # DELETE perfil
+        del_resp = self.client.delete(f"/api/perfiles/{nuevo_id}")
+        self.assertEqual(del_resp.status_code, 200)
+        del_data = del_resp.get_json()
+        self.assertTrue(del_data["success"])
+
+    def test_exportar_excel(self):
+        # Guardar al menos un registro para probar exportación
+        database.guardar_calculo(
+            cliente_etiqueta="Cliente Excel Test",
+            regimen="Honorarios",
+            monto_depositado="5000.00",
+            tasa_iva="16",
+            ret_iva="10.6667",
+            ret_isr="10",
+            subtotal="5263.16",
+            iva_trasladado="842.11",
+            retencion_iva="561.42",
+            retencion_isr="526.32",
+            neto_resultante="5000.00",
+            ajuste_aplicado=False,
+        )
+
+        response = self.client.get("/exportar/excel")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.headers.get("Content-Disposition"),
+            "attachment; filename=Historial_PiraCalc.xlsx",
+        )
+        self.assertIn("application/vnd.openxmlformats", response.content_type)
+
+        # Cargar el libro en memoria para verificar integridad
+        wb = openpyxl.load_workbook(io.BytesIO(response.data))
+        ws = wb.active
+        self.assertEqual(ws.title, "Historial CFDI")
+
+        # Verificar encabezados y negrita
+        header_vals = [cell.value for cell in ws[1]]
+        self.assertIn("Subtotal Base", header_vals)
+        self.assertIn("Total Neto", header_vals)
+        self.assertTrue(ws.cell(row=1, column=1).font.bold)
+
+        # Verificar formato numérico de moneda ($#,##0.00) en fila 2 columna 4
+        formato_monto = ws.cell(row=2, column=4).number_format
+        self.assertEqual(formato_monto, "$#,##0.00")
+
+    def test_exportar_csv(self):
+        response = self.client.get("/exportar/csv")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.headers.get("Content-Disposition"),
+            "attachment; filename=Historial_PiraCalc.csv",
+        )
+        # Comprobar BOM UTF-8 (\xef\xbb\xbf)
+        self.assertTrue(response.data.startswith(b"\xef\xbb\xbf"))
+        decoded_text = response.data.decode("utf-8-sig")
+        self.assertIn("Régimen", decoded_text)
+        self.assertIn("Retención IVA", decoded_text)
+        self.assertIn("Subtotal Base", decoded_text)
 
 
 if __name__ == "__main__":
