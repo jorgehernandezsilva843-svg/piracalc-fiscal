@@ -251,6 +251,48 @@ class TestDatabaseYApp(unittest.TestCase):
         self.assertIn("Factor Divisor Aplicado", decoded_text)
         self.assertIn("Observación de Redondeo", decoded_text)
 
+    def test_api_calcular_extendido(self):
+        payload = {
+            "deposito_neto": "12528.00",
+            "tipo_descuento": "monto",
+            "valor_descuento": "500.00",
+            "tasa_ieps": "8",
+            "tasa_iva": "16",
+            "tasa_ret_iva": "0",
+            "tasa_ret_isr": "0",
+            "tasa_cedular": "0",
+        }
+        response = self.client.post("/api/calcular-extendido", json=payload)
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertEqual(data["total_neto"], "12528.00")
+        self.assertEqual(data["descuento"], "500.00")
+        self.assertTrue(data["cuadre_exacto"])
+        for clave in (
+            "subtotal",
+            "descuento",
+            "base_gravable",
+            "ieps",
+            "iva",
+            "ret_iva",
+            "ret_isr",
+            "ret_cedular",
+            "total_neto",
+            "ajuste_aplicado",
+            "cuadre_exacto",
+        ):
+            self.assertIn(clave, data)
+
+    def test_api_calcular_extendido_validacion(self):
+        resp_vacio = self.client.post("/api/calcular-extendido", json={})
+        self.assertEqual(resp_vacio.status_code, 400)
+
+        resp_invalido = self.client.post(
+            "/api/calcular-extendido",
+            json={"deposito_neto": "abc", "tipo_descuento": "ninguno"},
+        )
+        self.assertEqual(resp_invalido.status_code, 400)
+
 
 if __name__ == "__main__":
     unittest.main()

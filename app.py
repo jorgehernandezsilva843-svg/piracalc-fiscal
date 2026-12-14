@@ -1,11 +1,12 @@
 import csv
 import io
 import sqlite3
+from decimal import InvalidOperation
 from flask import Flask, jsonify, redirect, render_template, request, send_file
 import openpyxl
 from openpyxl.styles import Alignment, Font, PatternFill
 
-from motor_fiscal import piramidar_factura
+from motor_fiscal import piramidar_factura, piramidar_factura_extendida
 from database import (
     eliminar_calculo,
     eliminar_perfil,
@@ -83,6 +84,60 @@ def calcular():
 
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
+    except Exception as e:
+        return jsonify({"error": f"Error inesperado al calcular: {str(e)}"}), 500
+
+
+@app.route("/api/calcular-extendido", methods=["POST"])
+def calcular_extendido():
+    datos = request.get_json(silent=True) or {}
+    try:
+        deposito_neto = datos.get("deposito_neto")
+        if deposito_neto is None or str(deposito_neto).strip() == "":
+            return jsonify({"error": "El depósito neto es obligatorio."}), 400
+
+        def _campo_num(clave: str, default: str) -> str | float:
+            val = datos.get(clave)
+            if val is None or str(val).strip() == "":
+                return default
+            return val
+
+        tipo_descuento = datos.get("tipo_descuento", "ninguno")
+        valor_descuento = _campo_num("valor_descuento", "0")
+        tasa_ieps = _campo_num("tasa_ieps", "0")
+        tasa_iva = _campo_num("tasa_iva", "16")
+        tasa_ret_iva = _campo_num("tasa_ret_iva", "0")
+        tasa_ret_isr = _campo_num("tasa_ret_isr", "0")
+        tasa_cedular = _campo_num("tasa_cedular", "0")
+
+        resultado = piramidar_factura_extendida(
+            deposito_neto=deposito_neto,
+            tipo_descuento=tipo_descuento,
+            valor_descuento=valor_descuento,
+            tasa_ieps=tasa_ieps,
+            tasa_iva=tasa_iva,
+            tasa_ret_iva=tasa_ret_iva,
+            tasa_ret_isr=tasa_ret_isr,
+            tasa_cedular=tasa_cedular,
+        )
+
+        respuesta = {
+            "subtotal": str(resultado["subtotal"]),
+            "descuento": str(resultado["descuento"]),
+            "base_gravable": str(resultado["base_gravable"]),
+            "ieps": str(resultado["ieps"]),
+            "iva": str(resultado["iva"]),
+            "ret_iva": str(resultado["ret_iva"]),
+            "ret_isr": str(resultado["ret_isr"]),
+            "ret_cedular": str(resultado["ret_cedular"]),
+            "total_neto": str(resultado["total_neto"]),
+            "ajuste_aplicado": bool(resultado["ajuste_aplicado"]),
+            "cuadre_exacto": bool(resultado["cuadre_exacto"]),
+        }
+        return jsonify(respuesta)
+
+    except (ValueError, InvalidOperation) as e:
+        return jsonify({"error": f"Parámetros inválidos: {str(e)}"}), 400
     except Exception as e:
         return jsonify({"error": f"Error inesperado al calcular: {str(e)}"}), 500
 

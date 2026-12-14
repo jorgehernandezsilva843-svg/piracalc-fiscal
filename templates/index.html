@@ -79,6 +79,19 @@
         .btn-guardar-perfil:hover {
             text-decoration: underline;
         }
+        .nav-pills .nav-link {
+            color: #475569;
+            border-radius: 8px;
+            transition: all 0.15s ease-in-out;
+        }
+        .nav-pills .nav-link:hover:not(.active) {
+            background-color: #f1f5f9;
+            color: var(--pc-primary);
+        }
+        .nav-pills .nav-link.active {
+            background-color: var(--pc-primary);
+            color: #ffffff;
+        }
     </style>
 </head>
 <body class="d-flex flex-column min-vh-100">
@@ -101,6 +114,26 @@
 
         <!-- Mensajes / Alertas dinámicas -->
         <div id="alertContainer"></div>
+
+        <!-- Barra de Pestañas de Navegación -->
+        <ul class="nav nav-pills bg-white p-2 rounded-3 border mb-4 shadow-sm gap-2" id="piracalcTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active fw-semibold d-flex align-items-center gap-2" id="tab-estandar-btn" data-bs-toggle="pill" data-bs-target="#tab-estandar" type="button" role="tab" aria-controls="tab-estandar" aria-selected="true">
+                    <i class="bi bi-calculator"></i>
+                    <span>Piramidación Estándar (PF &rarr; PM)</span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link fw-semibold d-flex align-items-center gap-2" id="tab-extendido-btn" data-bs-toggle="pill" data-bs-target="#tab-extendido" type="button" role="tab" aria-controls="tab-extendido" aria-selected="false">
+                    <i class="bi bi-layers"></i>
+                    <span>Cálculo Extendido (Descuentos / IEPS / Cedular)</span>
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content" id="piracalcTabsContent">
+            <!-- PESTAÑA 1: Piramidación Estándar (PF -> PM) -->
+            <div class="tab-pane fade show active" id="tab-estandar" role="tabpanel" aria-labelledby="tab-estandar-btn" tabindex="0">
 
         <div class="row g-4 mb-4">
             <!-- PANEL IZQUIERDO: Formulario de Cálculo -->
@@ -429,6 +462,292 @@
                             {% endif %}
                         </tbody>
                     </table>
+                </div>
+            </div>
+        </div>
+            </div>
+
+            <!-- PESTAÑA 2: Cálculo Extendido (Descuentos / IEPS / Cedular) -->
+            <div class="tab-pane fade" id="tab-extendido" role="tabpanel" aria-labelledby="tab-extendido-btn" tabindex="0">
+                <div class="row g-4 mb-4">
+                    <!-- PANEL IZQUIERDO: Formulario Extendido -->
+                    <div class="col-lg-5">
+                        <div class="card h-100">
+                            <div class="card-header d-flex align-items-center justify-content-between">
+                                <span class="d-flex align-items-center gap-2">
+                                    <i class="bi bi-sliders2 text-primary fs-5"></i>
+                                    <span>Parámetros de Cálculo Extendido</span>
+                                </span>
+                                <span class="badge bg-light text-secondary border">CFDI 4.0 Cascada</span>
+                            </div>
+                            <div class="card-body p-4">
+                                <form id="formCalculoExtendido" novalidate>
+                                    <!-- Depósito Bancario Neto -->
+                                    <div class="mb-3">
+                                        <label for="extDepositoNeto" class="form-label fw-bold text-dark fs-6">
+                                            Depósito Bancario Neto ($) <span class="text-danger">*</span>
+                                        </label>
+                                        <div class="input-group input-group-lg">
+                                            <span class="input-group-text bg-primary text-white fw-bold">$</span>
+                                            <input type="number" step="0.01" min="0.01" class="form-control fs-4 fw-bold text-dark" id="extDepositoNeto" placeholder="0.00" required>
+                                        </div>
+                                        <div class="form-text text-muted">
+                                            Cantidad neta exacta recibida en banco después de impuestos y retenciones.
+                                        </div>
+                                    </div>
+
+                                    <!-- Descuento -->
+                                    <div class="mb-3">
+                                        <label class="form-label fw-semibold text-secondary small">Descuento Comercial</label>
+                                        <div class="row g-2">
+                                            <div class="col-7">
+                                                <select class="form-select" id="extTipoDescuento">
+                                                    <option value="ninguno" selected>Sin descuento</option>
+                                                    <option value="monto">Monto fijo ($)</option>
+                                                    <option value="porcentaje">Porcentaje (%)</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-5">
+                                                <div class="input-group">
+                                                    <span class="input-group-text bg-light" id="extPrefijoDescuento">$</span>
+                                                    <input type="number" step="0.01" min="0" class="form-control text-end fw-semibold" id="extValorDescuento" value="0" disabled>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Tasas Porcentuales: IEPS e IVA -->
+                                    <div class="mb-3">
+                                        <span class="fw-semibold text-secondary small d-block mb-1">Impuestos Trasladados (Cascada)</span>
+                                        <div class="row g-2">
+                                            <div class="col-6">
+                                                <label for="extTasaIeps" class="form-label text-muted small text-nowrap mb-1">IEPS (%)</label>
+                                                <div class="input-group input-group-sm">
+                                                    <input type="number" step="0.0001" min="0" max="1000" class="form-control text-end fw-semibold" id="extTasaIeps" value="0" required>
+                                                    <span class="input-group-text bg-light">%</span>
+                                                </div>
+                                            </div>
+                                            <div class="col-6">
+                                                <label for="extTasaIva" class="form-label text-muted small text-nowrap mb-1">IVA (%)</label>
+                                                <div class="input-group input-group-sm">
+                                                    <input type="number" step="0.0001" min="0" max="100" class="form-control text-end fw-semibold" id="extTasaIva" value="16" required>
+                                                    <span class="input-group-text bg-light">%</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="form-text">
+                                            <i class="bi bi-info-circle"></i> El IVA se calcula sobre (Base Gravable + IEPS).
+                                        </div>
+                                    </div>
+
+                                    <!-- Tasas Porcentuales: Retenciones y Cedular -->
+                                    <div class="mb-4">
+                                        <span class="fw-semibold text-secondary small d-block mb-1">Retenciones e Impuesto Cedular (%)</span>
+                                        <div class="row g-2">
+                                            <div class="col-4">
+                                                <label for="extTasaRetIva" class="form-label text-muted small text-nowrap mb-1">Ret. IVA (%)</label>
+                                                <div class="input-group input-group-sm">
+                                                    <input type="number" step="0.0001" min="0" max="100" class="form-control text-end fw-semibold" id="extTasaRetIva" value="0" required>
+                                                    <span class="input-group-text bg-light">%</span>
+                                                </div>
+                                            </div>
+                                            <div class="col-4">
+                                                <label for="extTasaRetIsr" class="form-label text-muted small text-nowrap mb-1">Ret. ISR (%)</label>
+                                                <div class="input-group input-group-sm">
+                                                    <input type="number" step="0.0001" min="0" max="100" class="form-control text-end fw-semibold" id="extTasaRetIsr" value="0" required>
+                                                    <span class="input-group-text bg-light">%</span>
+                                                </div>
+                                            </div>
+                                            <div class="col-4">
+                                                <label for="extTasaCedular" class="form-label text-muted small text-nowrap mb-1" title="Impuesto Cedular Estatal">Cedular (%)</label>
+                                                <div class="input-group input-group-sm">
+                                                    <input type="number" step="0.0001" min="0" max="100" class="form-control text-end fw-semibold" id="extTasaCedular" value="0" required>
+                                                    <span class="input-group-text bg-light">%</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Botón Principal -->
+                                    <button type="submit" id="btnCalcularExtendido" class="btn btn-primary w-100 py-3 fw-bold fs-6 shadow-sm d-flex align-items-center justify-content-center gap-2">
+                                        <i class="bi bi-calculator"></i>
+                                        <span>Calcular Desglose Extendido</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PANEL DERECHO: Desglose CFDI Extendido -->
+                    <div class="col-lg-7">
+                        <div class="card h-100">
+                            <div class="card-header d-flex align-items-center justify-content-between">
+                                <span class="d-flex align-items-center gap-2">
+                                    <i class="bi bi-file-earmark-spreadsheet text-success fs-5"></i>
+                                    <span>Desglose CFDI 4.0 Extendido (SAT)</span>
+                                </span>
+                                <span id="extBadgeEstado" class="badge bg-secondary">Sin calcular</span>
+                            </div>
+
+                            <div class="card-body p-4 d-flex flex-column justify-content-between">
+                                <!-- Vista previa de Estado Vacío -->
+                                <div id="extPanelVacio" class="text-center py-5 my-auto text-muted">
+                                    <i class="bi bi-receipt-cutoff display-1 text-light-emphasis mb-3"></i>
+                                    <h5 class="fw-semibold">Esperando datos de cálculo extendido</h5>
+                                    <p class="small text-secondary mb-0">
+                                        Configure el depósito neto, descuentos, IEPS, IVA y retenciones estatales o federales para obtener el desglose exacto.
+                                    </p>
+                                </div>
+
+                                <!-- Vista del Desglose Calculado -->
+                                <div id="extPanelResultado" class="d-none">
+                                    <div class="table-responsive">
+                                        <table class="table table-sat align-middle mb-0">
+                                            <thead class="table-light small text-secondary">
+                                                <tr>
+                                                    <th>Concepto Fiscal</th>
+                                                    <th class="text-end">Importe ($)</th>
+                                                    <th class="text-end" style="width: 110px;">Acción</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td>
+                                                        <div class="fw-semibold text-dark">Subtotal</div>
+                                                        <div class="small text-muted">Importe antes de descuentos e impuestos</div>
+                                                    </td>
+                                                    <td class="text-end moneda-sat text-primary" id="extResSubtotal">$0.00</td>
+                                                    <td class="text-end">
+                                                        <button type="button" class="btn btn-outline-secondary btn-sm btn-copiar-ext" data-target="extSubtotal" title="Copiar monto">
+                                                            <i class="bi bi-clipboard"></i> Copiar
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td>
+                                                        <div class="fw-semibold text-secondary">(-) Descuento</div>
+                                                        <div class="small text-muted">Descuento aplicado sobre el subtotal</div>
+                                                    </td>
+                                                    <td class="text-end moneda-sat text-secondary" id="extResDescuento">$0.00</td>
+                                                    <td class="text-end">
+                                                        <button type="button" class="btn btn-outline-secondary btn-sm btn-copiar-ext" data-target="extDescuento" title="Copiar monto">
+                                                            <i class="bi bi-clipboard"></i> Copiar
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                                <tr class="table-light">
+                                                    <td>
+                                                        <div class="fw-semibold text-dark">(=) Base Gravable</div>
+                                                        <div class="small text-muted">Subtotal menos descuento</div>
+                                                    </td>
+                                                    <td class="text-end moneda-sat text-dark" id="extResBaseGravable">$0.00</td>
+                                                    <td class="text-end">
+                                                        <button type="button" class="btn btn-outline-secondary btn-sm btn-copiar-ext" data-target="extBaseGravable" title="Copiar monto">
+                                                            <i class="bi bi-clipboard"></i> Copiar
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td>
+                                                        <div class="fw-semibold text-success">(+) IEPS</div>
+                                                        <div class="small text-muted">Impuesto Especial sobre Producción y Servicios</div>
+                                                    </td>
+                                                    <td class="text-end moneda-sat text-success" id="extResIeps">$0.00</td>
+                                                    <td class="text-end">
+                                                        <button type="button" class="btn btn-outline-secondary btn-sm btn-copiar-ext" data-target="extIeps" title="Copiar monto">
+                                                            <i class="bi bi-clipboard"></i> Copiar
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td>
+                                                        <div class="fw-semibold text-success">(+) IVA</div>
+                                                        <div class="small text-muted">Calculado sobre Base Gravable + IEPS</div>
+                                                    </td>
+                                                    <td class="text-end moneda-sat text-success" id="extResIva">$0.00</td>
+                                                    <td class="text-end">
+                                                        <button type="button" class="btn btn-outline-secondary btn-sm btn-copiar-ext" data-target="extIva" title="Copiar monto">
+                                                            <i class="bi bi-clipboard"></i> Copiar
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td>
+                                                        <div class="fw-semibold text-danger">(-) Ret. IVA</div>
+                                                        <div class="small text-muted">Retención sobre base gravable</div>
+                                                    </td>
+                                                    <td class="text-end moneda-sat text-danger" id="extResRetIva">$0.00</td>
+                                                    <td class="text-end">
+                                                        <button type="button" class="btn btn-outline-secondary btn-sm btn-copiar-ext" data-target="extRetIva" title="Copiar monto">
+                                                            <i class="bi bi-clipboard"></i> Copiar
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td>
+                                                        <div class="fw-semibold text-danger">(-) Ret. ISR</div>
+                                                        <div class="small text-muted">Retención sobre base gravable</div>
+                                                    </td>
+                                                    <td class="text-end moneda-sat text-danger" id="extResRetIsr">$0.00</td>
+                                                    <td class="text-end">
+                                                        <button type="button" class="btn btn-outline-secondary btn-sm btn-copiar-ext" data-target="extRetIsr" title="Copiar monto">
+                                                            <i class="bi bi-clipboard"></i> Copiar
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td>
+                                                        <div class="fw-semibold text-danger">(-) Ret. Cedular</div>
+                                                        <div class="small text-muted">Impuesto Cedular Estatal retenido</div>
+                                                    </td>
+                                                    <td class="text-end moneda-sat text-danger" id="extResRetCedular">$0.00</td>
+                                                    <td class="text-end">
+                                                        <button type="button" class="btn btn-outline-secondary btn-sm btn-copiar-ext" data-target="extRetCedular" title="Copiar monto">
+                                                            <i class="bi bi-clipboard"></i> Copiar
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                                <tr class="table-primary border-top border-2 border-primary">
+                                                    <td>
+                                                        <div class="fw-bold text-dark fs-6">(=) Total Neto</div>
+                                                        <div class="small text-muted">Depósito neto comprobado</div>
+                                                    </td>
+                                                    <td class="text-end moneda-sat text-dark fs-5 fw-bold" id="extResTotalNeto">$0.00</td>
+                                                    <td class="text-end">
+                                                        <button type="button" class="btn btn-outline-primary btn-sm btn-copiar-ext" data-target="extTotalNeto" title="Copiar monto">
+                                                            <i class="bi bi-clipboard"></i> Copiar
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    <!-- Insignia informativa de ajuste de redondeo SAT -->
+                                    <div id="extInsigniaAjuste" class="badge-ajuste rounded-3 p-3 mt-3 d-none align-items-center gap-2">
+                                        <i class="bi bi-exclamation-circle-fill fs-5 text-warning flex-shrink-0"></i>
+                                        <div class="small">
+                                            <strong>Ajuste automático por redondeo SAT aplicado</strong>: Se calibró el subtotal mediante micro-iteración para cuadrar exactamente al centavo con el depósito neto.
+                                        </div>
+                                    </div>
+
+                                    <!-- Insignia si no hubo cuadre exacto al centavo -->
+                                    <div id="extInsigniaNoCuadre" class="alert alert-warning rounded-3 p-3 mt-3 d-none align-items-center gap-2 mb-0">
+                                        <i class="bi bi-info-circle-fill fs-5 flex-shrink-0"></i>
+                                        <div class="small">
+                                            <strong>Nota de redondeo</strong>: Con la combinación de tasas y descuentos ingresada, el redondeo a 2 decimales genera una diferencia de ±$0.01 respecto al depósito objetivo.
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Footer informativo -->
+                                <div class="mt-4 pt-3 border-top d-flex justify-content-between align-items-center text-muted small">
+                                    <span><i class="bi bi-shield-lock"></i> Cascada fiscal IEPS &rarr; IVA y retenciones CFDI 4.0</span>
+                                    <span id="extLabelUltimaActualizacion" class="text-secondary"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -951,6 +1270,188 @@
             mostrarAlerta("Primero realiza y guarda al menos un cálculo en el historial", "warning");
             window.history.replaceState({}, document.title, window.location.pathname);
         }
+
+        // ============================================================
+        // MÓDULO 1: CÁLCULO EXTENDIDO (Descuentos, IEPS, Cedular)
+        // ============================================================
+        const valoresExactosExt = {
+            extSubtotal: "0.00",
+            extDescuento: "0.00",
+            extBaseGravable: "0.00",
+            extIeps: "0.00",
+            extIva: "0.00",
+            extRetIva: "0.00",
+            extRetIsr: "0.00",
+            extRetCedular: "0.00",
+            extTotalNeto: "0.00"
+        };
+
+        const formCalculoExtendido = document.getElementById("formCalculoExtendido");
+        const extDepositoNeto = document.getElementById("extDepositoNeto");
+        const extTipoDescuento = document.getElementById("extTipoDescuento");
+        const extPrefijoDescuento = document.getElementById("extPrefijoDescuento");
+        const extValorDescuento = document.getElementById("extValorDescuento");
+        const extTasaIeps = document.getElementById("extTasaIeps");
+        const extTasaIva = document.getElementById("extTasaIva");
+        const extTasaRetIva = document.getElementById("extTasaRetIva");
+        const extTasaRetIsr = document.getElementById("extTasaRetIsr");
+        const extTasaCedular = document.getElementById("extTasaCedular");
+        const btnCalcularExtendido = document.getElementById("btnCalcularExtendido");
+
+        const extPanelVacio = document.getElementById("extPanelVacio");
+        const extPanelResultado = document.getElementById("extPanelResultado");
+        const extBadgeEstado = document.getElementById("extBadgeEstado");
+        const extInsigniaAjuste = document.getElementById("extInsigniaAjuste");
+        const extInsigniaNoCuadre = document.getElementById("extInsigniaNoCuadre");
+        const extLabelUltimaActualizacion = document.getElementById("extLabelUltimaActualizacion");
+
+        const extResSubtotal = document.getElementById("extResSubtotal");
+        const extResDescuento = document.getElementById("extResDescuento");
+        const extResBaseGravable = document.getElementById("extResBaseGravable");
+        const extResIeps = document.getElementById("extResIeps");
+        const extResIva = document.getElementById("extResIva");
+        const extResRetIva = document.getElementById("extResRetIva");
+        const extResRetIsr = document.getElementById("extResRetIsr");
+        const extResRetCedular = document.getElementById("extResRetCedular");
+        const extResTotalNeto = document.getElementById("extResTotalNeto");
+
+        // Control dinámico del selector de descuento
+        extTipoDescuento.addEventListener("change", function() {
+            if (this.value === "ninguno") {
+                extValorDescuento.value = "0";
+                extValorDescuento.disabled = true;
+                extPrefijoDescuento.textContent = "$";
+            } else if (this.value === "monto") {
+                extValorDescuento.disabled = false;
+                extPrefijoDescuento.textContent = "$";
+                extValorDescuento.focus();
+            } else {
+                extValorDescuento.disabled = false;
+                extPrefijoDescuento.textContent = "%";
+                extValorDescuento.focus();
+            }
+        });
+
+        function actualizarDesgloseExtendido(datos) {
+            valoresExactosExt.extSubtotal = datos.subtotal;
+            valoresExactosExt.extDescuento = datos.descuento;
+            valoresExactosExt.extBaseGravable = datos.base_gravable;
+            valoresExactosExt.extIeps = datos.ieps;
+            valoresExactosExt.extIva = datos.iva;
+            valoresExactosExt.extRetIva = datos.ret_iva;
+            valoresExactosExt.extRetIsr = datos.ret_isr;
+            valoresExactosExt.extRetCedular = datos.ret_cedular;
+            valoresExactosExt.extTotalNeto = datos.total_neto;
+
+            extResSubtotal.textContent = formatoMoneda.format(parseFloat(datos.subtotal));
+            extResDescuento.textContent = formatoMoneda.format(parseFloat(datos.descuento));
+            extResBaseGravable.textContent = formatoMoneda.format(parseFloat(datos.base_gravable));
+            extResIeps.textContent = formatoMoneda.format(parseFloat(datos.ieps));
+            extResIva.textContent = formatoMoneda.format(parseFloat(datos.iva));
+            extResRetIva.textContent = formatoMoneda.format(parseFloat(datos.ret_iva));
+            extResRetIsr.textContent = formatoMoneda.format(parseFloat(datos.ret_isr));
+            extResRetCedular.textContent = formatoMoneda.format(parseFloat(datos.ret_cedular));
+            extResTotalNeto.textContent = formatoMoneda.format(parseFloat(datos.total_neto));
+
+            if (datos.ajuste_aplicado) {
+                extInsigniaAjuste.classList.remove("d-none");
+                extInsigniaAjuste.classList.add("d-flex");
+            } else {
+                extInsigniaAjuste.classList.remove("d-flex");
+                extInsigniaAjuste.classList.add("d-none");
+            }
+
+            if (datos.cuadre_exacto === false) {
+                extInsigniaNoCuadre.classList.remove("d-none");
+                extInsigniaNoCuadre.classList.add("d-flex");
+            } else {
+                extInsigniaNoCuadre.classList.remove("d-flex");
+                extInsigniaNoCuadre.classList.add("d-none");
+            }
+
+            extBadgeEstado.textContent = "Calculado";
+            extBadgeEstado.className = "badge bg-success";
+
+            extPanelVacio.classList.add("d-none");
+            extPanelResultado.classList.remove("d-none");
+            extLabelUltimaActualizacion.textContent = "Calculado: " + new Date().toLocaleTimeString();
+        }
+
+        // Copiar montos individuales del cálculo extendido
+        document.querySelectorAll(".btn-copiar-ext").forEach(btn => {
+            btn.addEventListener("click", async function() {
+                const key = this.getAttribute("data-target");
+                const valor = valoresExactosExt[key];
+                if (valor === undefined || valor === null) return;
+
+                try {
+                    await navigator.clipboard.writeText(valor);
+                    const originalHtml = this.innerHTML;
+                    this.innerHTML = '<i class="bi bi-check2"></i> ¡Copiado!';
+                    this.classList.remove("btn-outline-secondary", "btn-outline-primary");
+                    this.classList.add("btn-success");
+
+                    setTimeout(() => {
+                        this.innerHTML = originalHtml;
+                        this.classList.remove("btn-success");
+                        if (key === "extTotalNeto") {
+                            this.classList.add("btn-outline-primary");
+                        } else {
+                            this.classList.add("btn-outline-secondary");
+                        }
+                    }, 1500);
+                } catch (e) {
+                    console.error("Error al copiar al portapapeles:", e);
+                }
+            });
+        });
+
+        // Enviar Formulario Extendido
+        formCalculoExtendido.addEventListener("submit", async function(e) {
+            e.preventDefault();
+            limpiarAlertas();
+
+            const monto = extDepositoNeto.value.trim();
+            if (!monto || parseFloat(monto) <= 0) {
+                mostrarAlerta("Por favor ingrese un depósito bancario neto mayor a cero.", "warning");
+                extDepositoNeto.focus();
+                return;
+            }
+
+            const payload = {
+                deposito_neto: monto,
+                tipo_descuento: extTipoDescuento.value,
+                valor_descuento: extTipoDescuento.value === "ninguno" ? "0" : (extValorDescuento.value || "0"),
+                tasa_ieps: extTasaIeps.value || "0",
+                tasa_iva: extTasaIva.value === "" ? "0" : extTasaIva.value,
+                tasa_ret_iva: extTasaRetIva.value || "0",
+                tasa_ret_isr: extTasaRetIsr.value || "0",
+                tasa_cedular: extTasaCedular.value || "0"
+            };
+
+            btnCalcularExtendido.disabled = true;
+            btnCalcularExtendido.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Calculando...';
+
+            try {
+                const response = await fetch("/api/calcular-extendido", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.error || "Ocurrió un error al procesar el cálculo extendido.");
+                }
+
+                actualizarDesgloseExtendido(data);
+            } catch (error) {
+                mostrarAlerta(error.message, "danger");
+            } finally {
+                btnCalcularExtendido.disabled = false;
+                btnCalcularExtendido.innerHTML = '<i class="bi bi-calculator"></i> Calcular Desglose Extendido';
+            }
+        });
     </script>
 </body>
 </html>
