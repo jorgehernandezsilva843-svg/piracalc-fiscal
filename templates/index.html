@@ -92,6 +92,52 @@
             background-color: var(--pc-primary);
             color: #ffffff;
         }
+        /* Modal de Confirmación Personalizado */
+        .modal-backdrop.show {
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            background-color: rgba(15, 23, 42, 0.35);
+            opacity: 1;
+        }
+        #modalConfirmacion .modal-content {
+            border: 1px solid var(--pc-card-border);
+            border-radius: 16px;
+            box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.08);
+        }
+        .confirm-icon-circle {
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            background-color: #fef2f2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            margin: 0 auto 0.85rem;
+        }
+        .btn-soft-danger {
+            background-color: #ef4444;
+            border-color: #ef4444;
+            color: #ffffff;
+        }
+        .btn-soft-danger:hover {
+            background-color: #dc2626;
+            border-color: #dc2626;
+            color: #ffffff;
+        }
+        /* Notificaciones Toast */
+        #toastContainer {
+            z-index: 1090;
+        }
+        .piracalc-toast {
+            border-radius: 12px;
+            border: 1px solid var(--pc-card-border);
+            box-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.1), 0 4px 6px -4px rgba(15, 23, 42, 0.05);
+            min-width: 280px;
+            background-color: #ffffff;
+        }
     </style>
 </head>
 <body class="d-flex flex-column min-vh-100">
@@ -129,6 +175,13 @@
                     <span>Cálculo Extendido (Descuentos / IEPS / Cedular)</span>
                 </button>
             </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link fw-semibold d-flex align-items-center gap-2" id="tab-clientes-btn" data-bs-toggle="pill" data-bs-target="#tab-clientes" type="button" role="tab" aria-controls="tab-clientes" aria-selected="false">
+                    <i class="bi bi-people"></i>
+                    <span>Catálogo de Clientes</span>
+                    <span class="badge bg-secondary rounded-pill" id="badgeTabClientes">{{ clientes|length }}</span>
+                </button>
+            </li>
         </ul>
 
         <div class="tab-content" id="piracalcTabsContent">
@@ -148,6 +201,26 @@
                     </div>
                     <div class="card-body p-4">
                         <form id="formCalculo" novalidate>
+                            <!-- Selector de Cliente Frecuente -->
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label for="clienteFrecuenteStd" class="form-label fw-semibold text-secondary small mb-0">
+                                        Cliente Frecuente <span class="fw-normal text-muted">(Opcional)</span>
+                                    </label>
+                                    <button type="button" class="btn btn-link btn-guardar-perfil p-0 text-primary d-flex align-items-center gap-1" onclick="irACatalogoClientes()">
+                                        <i class="bi bi-person-plus"></i>
+                                        <span>Gestionar clientes</span>
+                                    </button>
+                                </div>
+                                <select class="form-select form-select-sm selector-cliente-frecuente" id="clienteFrecuenteStd">
+                                    <option value="">-- Seleccionar cliente frecuente --</option>
+                                    {% for c in clientes %}
+                                    <option value="{{ c.id }}">{{ c.razon_social }} ({{ c.rfc }})</option>
+                                    {% endfor %}
+                                </select>
+                                <div id="clienteFrecuenteStdInfo" class="d-none mt-1 px-2 py-1 bg-light border rounded small text-secondary"></div>
+                            </div>
+
                             <!-- Campo Cliente / Referencia -->
                             <div class="mb-3">
                                 <label for="clienteEtiqueta" class="form-label fw-semibold text-secondary small">
@@ -164,24 +237,29 @@
                                 <label for="regimenFiscal" class="form-label fw-semibold text-secondary small">
                                     Régimen Fiscal / Operación <span class="text-danger">*</span>
                                 </label>
-                                <select class="form-select" id="regimenFiscal" required>
-                                    <optgroup label="Regímenes Oficiales">
-                                        <option value="Honorarios / Servicios Profesionales" selected>Honorarios / Servicios Profesionales</option>
-                                        <option value="Arrendamiento de Inmuebles">Arrendamiento de Inmuebles</option>
-                                        <option value="RESICO (Servicios a Persona Moral)">RESICO (Servicios a Persona Moral)</option>
-                                        <option value="RESICO (Venta de Bienes a Persona Moral)">RESICO (Venta de Bienes a Persona Moral)</option>
-                                        <option value="Régimen Especial / Personalizado (ej. ISR 1.50%)">Régimen Especial / Personalizado (ej. ISR 1.50%)</option>
-                                    </optgroup>
-                                    <optgroup label="Mis Perfiles Guardados" id="optgroupPerfiles">
-                                        {% if perfiles %}
-                                            {% for p in perfiles %}
-                                            <option value="{{ p.nombre }}" data-iva="{{ p.tasa_iva }}" data-ret-iva="{{ p.ret_iva }}" data-ret-isr="{{ p.ret_isr }}">
-                                                {{ p.nombre }}
-                                            </option>
-                                            {% endfor %}
-                                        {% endif %}
-                                    </optgroup>
-                                </select>
+                                <div class="d-flex align-items-center gap-2">
+                                    <select class="form-select flex-grow-1" id="regimenFiscal" required>
+                                        <optgroup label="Regímenes Oficiales">
+                                            <option value="Honorarios / Servicios Profesionales" selected>Honorarios / Servicios Profesionales</option>
+                                            <option value="Arrendamiento de Inmuebles">Arrendamiento de Inmuebles</option>
+                                            <option value="RESICO (Servicios a Persona Moral)">RESICO (Servicios a Persona Moral)</option>
+                                            <option value="RESICO (Venta de Bienes a Persona Moral)">RESICO (Venta de Bienes a Persona Moral)</option>
+                                            <option value="Régimen Especial / Personalizado (ej. ISR 1.50%)">Régimen Especial / Personalizado (ej. ISR 1.50%)</option>
+                                        </optgroup>
+                                        <optgroup label="Mis Perfiles Guardados" id="optgroupPerfiles">
+                                            {% if perfiles %}
+                                                {% for p in perfiles %}
+                                                <option value="{{ p.nombre }}" data-id="{{ p.id }}" data-iva="{{ p.tasa_iva }}" data-ret-iva="{{ p.ret_iva }}" data-ret-isr="{{ p.ret_isr }}">
+                                                    {{ p.nombre }}
+                                                </option>
+                                                {% endfor %}
+                                            {% endif %}
+                                        </optgroup>
+                                    </select>
+                                    <button type="button" class="btn btn-outline-danger text-nowrap flex-shrink-0 d-none" id="btnEliminarPerfil" title="Eliminar perfil guardado">
+                                        <i class="bi bi-trash3"></i>
+                                    </button>
+                                </div>
                                 <div class="form-text">
                                     <i class="bi bi-info-circle"></i> Autocompleta tasas fiscales comunes o tus perfiles guardados.
                                 </div>
@@ -382,8 +460,8 @@
                     <span class="fs-6 fw-bold">Historial de Cálculos</span>
                     <span class="badge bg-secondary rounded-pill" id="badgeTotalHistorial">{{ historial|length }}</span>
                 </div>
-                <!-- Botones de Descarga Excel y CSV -->
-                <div class="d-flex align-items-center gap-2">
+                <!-- Botones de Descarga Excel, CSV y Vaciar Historial -->
+                <div class="d-flex flex-wrap align-items-center gap-2">
                     <a href="/exportar/excel" id="btnExportarExcel" class="btn btn-sm btn-outline-success d-flex align-items-center gap-1 shadow-sm" title="Descargar historial en formato Excel (.xlsx)">
                         <i class="bi bi-file-earmark-excel"></i>
                         <span>Exportar Excel (.xlsx)</span>
@@ -392,6 +470,10 @@
                         <i class="bi bi-filetype-csv"></i>
                         <span>Exportar CSV</span>
                     </a>
+                    <button type="button" id="btnVaciarHistorial" class="btn btn-sm btn-outline-danger d-flex align-items-center gap-1 shadow-sm" title="Borrar todo el historial de cálculos">
+                        <i class="bi bi-trash3"></i>
+                        <span>Vaciar historial</span>
+                    </button>
                 </div>
             </div>
             <div class="card-body p-0">
@@ -482,6 +564,26 @@
                             </div>
                             <div class="card-body p-4">
                                 <form id="formCalculoExtendido" novalidate>
+                                    <!-- Selector de Cliente Frecuente -->
+                                    <div class="mb-3">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <label for="clienteFrecuenteExt" class="form-label fw-semibold text-secondary small mb-0">
+                                                Cliente Frecuente <span class="fw-normal text-muted">(Opcional)</span>
+                                            </label>
+                                            <button type="button" class="btn btn-link btn-guardar-perfil p-0 text-primary d-flex align-items-center gap-1" onclick="irACatalogoClientes()">
+                                                <i class="bi bi-person-plus"></i>
+                                                <span>Gestionar clientes</span>
+                                            </button>
+                                        </div>
+                                        <select class="form-select form-select-sm selector-cliente-frecuente" id="clienteFrecuenteExt">
+                                            <option value="">-- Seleccionar cliente frecuente --</option>
+                                            {% for c in clientes %}
+                                            <option value="{{ c.id }}">{{ c.razon_social }} ({{ c.rfc }})</option>
+                                            {% endfor %}
+                                        </select>
+                                        <div id="clienteFrecuenteExtInfo" class="d-none mt-1 px-2 py-1 bg-light border rounded small text-secondary"></div>
+                                    </div>
+
                                     <!-- Depósito Bancario Neto -->
                                     <div class="mb-3">
                                         <label for="extDepositoNeto" class="form-label fw-bold text-dark fs-6">
@@ -750,6 +852,175 @@
                     </div>
                 </div>
             </div>
+
+            <!-- PESTAÑA 3: Catálogo de Clientes Frecuentes -->
+            <div class="tab-pane fade" id="tab-clientes" role="tabpanel" aria-labelledby="tab-clientes-btn" tabindex="0">
+                <div class="row g-4 mb-4">
+                    <!-- PANEL IZQUIERDO: Formulario Nuevo Cliente -->
+                    <div class="col-lg-5">
+                        <div class="card h-100">
+                            <div class="card-header d-flex align-items-center justify-content-between">
+                                <span class="d-flex align-items-center gap-2">
+                                    <i class="bi bi-person-plus-fill text-primary fs-5"></i>
+                                    <span>Registrar Nuevo Cliente</span>
+                                </span>
+                                <span class="badge bg-light text-secondary border">CFDI 4.0</span>
+                            </div>
+                            <div class="card-body p-4">
+                                <form id="formNuevoCliente" novalidate>
+                                    <div class="mb-3">
+                                        <label for="cliRfc" class="form-label fw-semibold text-secondary small">
+                                            RFC <span class="text-danger">*</span>
+                                        </label>
+                                        <input type="text" class="form-control text-uppercase fw-semibold" id="cliRfc" maxlength="13" placeholder="ej. XAXX010101000" required>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label for="cliRazonSocial" class="form-label fw-semibold text-secondary small">
+                                            Razón Social / Nombre <span class="text-danger">*</span>
+                                        </label>
+                                        <input type="text" class="form-control" id="cliRazonSocial" placeholder="ej. Servicios Contables del Golfo S.A. de C.V." required>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label for="cliRegimenFiscal" class="form-label fw-semibold text-secondary small">
+                                            Régimen Fiscal
+                                        </label>
+                                        <select class="form-select" id="cliRegimenFiscal">
+                                            <option value="RESICO" selected>RESICO</option>
+                                            <option value="Honorarios / Servicios Profesionales">Honorarios / Servicios Profesionales</option>
+                                            <option value="Arrendamiento de Inmuebles">Arrendamiento de Inmuebles</option>
+                                            <option value="RESICO (Servicios a Persona Moral)">RESICO (Servicios a Persona Moral)</option>
+                                            <option value="RESICO (Venta de Bienes a Persona Moral)">RESICO (Venta de Bienes a Persona Moral)</option>
+                                            <option value="Régimen General de Ley Personas Morales">Régimen General de Ley Personas Morales</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label for="cliUsoCfdi" class="form-label fw-semibold text-secondary small">
+                                            Uso de CFDI
+                                        </label>
+                                        <select class="form-select" id="cliUsoCfdi">
+                                            <option value="G03 - Gastos en general" selected>G03 - Gastos en general</option>
+                                            <option value="G01 - Adquisición de mercancías">G01 - Adquisición de mercancías</option>
+                                            <option value="I04 - Equipo de cómputo y accesorios">I04 - Equipo de cómputo y accesorios</option>
+                                            <option value="D01 - Honorarios médicos y dentales">D01 - Honorarios médicos y dentales</option>
+                                            <option value="S01 - Sin efectos fiscales">S01 - Sin efectos fiscales</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="mb-4">
+                                        <span class="fw-semibold text-secondary small d-block mb-2">Tasas Predeterminadas del Cliente (%)</span>
+                                        <div class="row g-2 mb-2">
+                                            <div class="col-6">
+                                                <label for="cliTasaIva" class="form-label text-muted small mb-1">IVA (%)</label>
+                                                <div class="input-group input-group-sm">
+                                                    <input type="number" step="0.0001" min="0" max="100" class="form-control text-end fw-semibold" id="cliTasaIva" value="16">
+                                                    <span class="input-group-text bg-light">%</span>
+                                                </div>
+                                            </div>
+                                            <div class="col-6">
+                                                <label for="cliTasaIeps" class="form-label text-muted small mb-1">IEPS (%)</label>
+                                                <div class="input-group input-group-sm">
+                                                    <input type="number" step="0.0001" min="0" max="1000" class="form-control text-end fw-semibold" id="cliTasaIeps" value="0">
+                                                    <span class="input-group-text bg-light">%</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="row g-2">
+                                            <div class="col-4">
+                                                <label for="cliTasaRetIva" class="form-label text-muted small mb-1">Ret. IVA (%)</label>
+                                                <div class="input-group input-group-sm">
+                                                    <input type="number" step="0.0001" min="0" max="100" class="form-control text-end fw-semibold" id="cliTasaRetIva" value="0">
+                                                    <span class="input-group-text bg-light">%</span>
+                                                </div>
+                                            </div>
+                                            <div class="col-4">
+                                                <label for="cliTasaRetIsr" class="form-label text-muted small mb-1">Ret. ISR (%)</label>
+                                                <div class="input-group input-group-sm">
+                                                    <input type="number" step="0.0001" min="0" max="100" class="form-control text-end fw-semibold" id="cliTasaRetIsr" value="1.25">
+                                                    <span class="input-group-text bg-light">%</span>
+                                                </div>
+                                            </div>
+                                            <div class="col-4">
+                                                <label for="cliTasaCedular" class="form-label text-muted small mb-1">Cedular (%)</label>
+                                                <div class="input-group input-group-sm">
+                                                    <input type="number" step="0.0001" min="0" max="100" class="form-control text-end fw-semibold" id="cliTasaCedular" value="0">
+                                                    <span class="input-group-text bg-light">%</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <button type="submit" id="btnGuardarCliente" class="btn btn-primary w-100 py-3 fw-bold fs-6 shadow-sm d-flex align-items-center justify-content-center gap-2">
+                                        <i class="bi bi-person-check-fill"></i>
+                                        <span>Guardar Cliente en Catálogo</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PANEL DERECHO: Lista de Clientes Guardados -->
+                    <div class="col-lg-7">
+                        <div class="card h-100">
+                            <div class="card-header d-flex align-items-center justify-content-between">
+                                <span class="d-flex align-items-center gap-2">
+                                    <i class="bi bi-person-lines-fill text-primary fs-5"></i>
+                                    <span>Clientes Frecuentes Guardados</span>
+                                    <span class="badge bg-secondary rounded-pill" id="badgeTotalClientes">{{ clientes|length }}</span>
+                                </span>
+                                <span class="small text-muted">Orden alfabético</span>
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive">
+                                    <table class="table table-hover align-middle mb-0" id="tablaClientes">
+                                        <thead class="table-light small text-secondary">
+                                            <tr>
+                                                <th>RFC</th>
+                                                <th>Razón Social / CFDI</th>
+                                                <th>Tasas (%)</th>
+                                                <th class="text-center" style="width: 110px;">Acción</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="tbodyClientes">
+                                            {% if clientes %}
+                                                {% for c in clientes %}
+                                                <tr id="cliente-fila-{{ c.id }}">
+                                                    <td class="fw-bold text-primary small text-nowrap">{{ c.rfc }}</td>
+                                                    <td>
+                                                        <div class="fw-semibold text-dark">{{ c.razon_social }}</div>
+                                                        <div class="small text-muted">{{ c.regimen_fiscal }} &bull; {{ c.uso_cfdi }}</div>
+                                                    </td>
+                                                    <td class="small text-secondary text-nowrap">
+                                                        IVA {{ c.tasa_iva }}% | IEPS {{ c.tasa_ieps }}%<br>
+                                                        Ret. IVA {{ c.tasa_ret_iva }}% | Ret. ISR {{ c.tasa_ret_isr }}% | Ced. {{ c.tasa_cedular }}%
+                                                    </td>
+                                                    <td class="text-center">
+                                                        <button type="button" class="btn btn-outline-danger btn-sm"
+                                                            title="Eliminar cliente"
+                                                            onclick='eliminarClienteRegistro({{ c.id }}, {{ c.razon_social | tojson }})'>
+                                                            <i class="bi bi-trash3"></i> Eliminar
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                                {% endfor %}
+                                            {% else %}
+                                                <tr id="filaSinClientes">
+                                                    <td colspan="4" class="text-center py-5 text-muted">
+                                                        <i class="bi bi-people fs-2 d-block mb-2 text-secondary"></i>
+                                                        No hay clientes registrados en el catálogo todavía.
+                                                    </td>
+                                                </tr>
+                                            {% endif %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
 
     </main>
@@ -801,6 +1072,30 @@
         </div>
     </div>
 
+    <!-- Modal de Confirmación Personalizado -->
+    <div class="modal fade" id="modalConfirmacion" tabindex="-1" aria-labelledby="confirmModalTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" style="max-width: 420px;">
+            <div class="modal-content p-2">
+                <div class="modal-body text-center pt-4 pb-3 px-4">
+                    <div class="confirm-icon-circle">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-2 fs-5" id="confirmModalTitulo">Confirmar eliminación</h5>
+                    <p class="text-secondary small mb-0" id="confirmModalDescripcion">¿Estás seguro de continuar?</p>
+                </div>
+                <div class="modal-footer border-0 justify-content-center gap-2 pb-4 pt-2">
+                    <button type="button" class="btn btn-light border text-secondary fw-semibold px-4" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-soft-danger fw-semibold px-4 d-flex align-items-center gap-1" id="btnConfirmarAccion">
+                        <i class="bi bi-trash3"></i> <span>Sí, eliminar</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contenedor de Notificaciones Toast -->
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastContainer"></div>
+
     <!-- Footer -->
     <footer class="bg-white border-top py-3 mt-auto">
         <div class="container-xl text-center text-muted small">
@@ -837,6 +1132,7 @@
         const formCalculo = document.getElementById("formCalculo");
         const regimenFiscal = document.getElementById("regimenFiscal");
         const optgroupPerfiles = document.getElementById("optgroupPerfiles");
+        const btnEliminarPerfil = document.getElementById("btnEliminarPerfil");
         const tasaIva = document.getElementById("tasaIva");
         const retIva = document.getElementById("retIva");
         const retIsr = document.getElementById("retIsr");
@@ -873,6 +1169,88 @@
         const previewRetIsr = document.getElementById("previewRetIsr");
         const btnGuardarPerfilModal = document.getElementById("btnGuardarPerfilModal");
 
+        // Modal de Confirmación Personalizado y Notificaciones Toast
+        const modalConfirmacionEl = document.getElementById("modalConfirmacion");
+        const modalConfirmacion = new bootstrap.Modal(modalConfirmacionEl);
+        const confirmModalTitulo = document.getElementById("confirmModalTitulo");
+        const confirmModalDescripcion = document.getElementById("confirmModalDescripcion");
+        const btnConfirmarAccion = document.getElementById("btnConfirmarAccion");
+        const toastContainer = document.getElementById("toastContainer");
+
+        function mostrarToast(mensaje, tipo = "success") {
+            const iconos = {
+                success: "bi-check-circle-fill text-success",
+                danger: "bi-exclamation-octagon-fill text-danger",
+                warning: "bi-exclamation-triangle-fill text-warning",
+                info: "bi-info-circle-fill text-primary"
+            };
+            const iconoClase = iconos[tipo] || iconos.success;
+
+            const toastEl = document.createElement("div");
+            toastEl.className = "toast piracalc-toast align-items-center border-0";
+            toastEl.setAttribute("role", "alert");
+            toastEl.setAttribute("aria-live", "assertive");
+            toastEl.setAttribute("aria-atomic", "true");
+            toastEl.innerHTML = `
+                <div class="d-flex align-items-center px-3 py-2">
+                    <i class="bi ${iconoClase} fs-5 me-2 flex-shrink-0"></i>
+                    <div class="toast-body fw-semibold text-dark px-1 py-1 small">${mensaje}</div>
+                    <button type="button" class="btn-close ms-auto me-1" data-bs-dismiss="toast" aria-label="Cerrar"></button>
+                </div>
+            `;
+            toastContainer.appendChild(toastEl);
+
+            const toastInstancia = new bootstrap.Toast(toastEl, { delay: 3000, autohide: true });
+            toastEl.addEventListener("hidden.bs.toast", () => toastEl.remove());
+            toastInstancia.show();
+        }
+
+        function pedirConfirmacion({ titulo = "Confirmar eliminación", descripcion = "¿Estás seguro de realizar esta acción?", textoBoton = "Sí, eliminar" }) {
+            return new Promise((resolve) => {
+                let resuelto = false;
+                confirmModalTitulo.textContent = titulo;
+                confirmModalDescripcion.textContent = descripcion;
+                btnConfirmarAccion.querySelector("span").textContent = textoBoton;
+
+                const onConfirmar = () => {
+                    resuelto = true;
+                    limpiarListeners();
+                    modalConfirmacion.hide();
+                    resolve(true);
+                };
+
+                const onOcultar = () => {
+                    limpiarListeners();
+                    if (!resuelto) {
+                        resolve(false);
+                    }
+                };
+
+                function limpiarListeners() {
+                    btnConfirmarAccion.removeEventListener("click", onConfirmar);
+                    modalConfirmacionEl.removeEventListener("hidden.bs.modal", onOcultar);
+                }
+
+                btnConfirmarAccion.addEventListener("click", onConfirmar);
+                modalConfirmacionEl.addEventListener("hidden.bs.modal", onOcultar);
+                modalConfirmacion.show();
+            });
+        }
+
+        function actualizarEstadoBotonEliminarPerfil() {
+            const optSeleccionada = regimenFiscal.options[regimenFiscal.selectedIndex];
+            const perfilId = optSeleccionada && optSeleccionada.dataset.id;
+            if (perfilId) {
+                btnEliminarPerfil.classList.remove("d-none");
+                btnEliminarPerfil.dataset.perfilId = perfilId;
+                btnEliminarPerfil.dataset.perfilNombre = optSeleccionada.value;
+            } else {
+                btnEliminarPerfil.classList.add("d-none");
+                delete btnEliminarPerfil.dataset.perfilId;
+                delete btnEliminarPerfil.dataset.perfilNombre;
+            }
+        }
+
         // Formateador de moneda
         const formatoMoneda = new Intl.NumberFormat('es-MX', {
             style: 'currency',
@@ -883,6 +1261,8 @@
 
         // Evento al cambiar selector de régimen: autocompletar pero permitir edición
         regimenFiscal.addEventListener("change", function() {
+            actualizarEstadoBotonEliminarPerfil();
+
             // Verificar si es uno de los regímenes predefinidos
             const config = REGIMENES[this.value];
             if (config) {
@@ -917,13 +1297,45 @@
             perfiles.forEach(p => {
                 const opt = document.createElement("option");
                 opt.value = p.nombre;
+                opt.dataset.id = p.id;
                 opt.dataset.iva = p.tasa_iva;
                 opt.dataset.retIva = p.ret_iva;
                 opt.dataset.retIsr = p.ret_isr;
                 opt.textContent = p.nombre;
                 optgroupPerfiles.appendChild(opt);
             });
+            actualizarEstadoBotonEliminarPerfil();
         }
+
+        // Eliminar perfil personalizado seleccionado
+        btnEliminarPerfil.addEventListener("click", async function() {
+            const perfilId = this.dataset.perfilId;
+            const perfilNombre = this.dataset.perfilNombre || regimenFiscal.value;
+            if (!perfilId) return;
+
+            const confirmado = await pedirConfirmacion({
+                titulo: "Eliminar perfil guardado",
+                descripcion: `¿Deseas eliminar el perfil personalizado "${perfilNombre}"? Esta acción no afectará los cálculos ya guardados en el historial.`
+            });
+            if (!confirmado) return;
+
+            try {
+                const resp = await fetch(`/api/perfiles/${perfilId}`, {
+                    method: "DELETE"
+                });
+                const data = await resp.json();
+                if (!resp.ok) {
+                    throw new Error(data.error || "No se pudo eliminar el perfil.");
+                }
+
+                actualizarOptgroupPerfiles(data.perfiles || []);
+                regimenFiscal.value = "Honorarios / Servicios Profesionales";
+                regimenFiscal.dispatchEvent(new Event("change"));
+                mostrarToast("Perfil eliminado", "success");
+            } catch (err) {
+                mostrarAlerta(err.message, "danger");
+            }
+        });
 
         // Abrir Modal de Guardar Perfil con los valores actuales en preview
         btnAbrirModalPerfil.addEventListener("click", function() {
@@ -974,10 +1386,11 @@
 
                 // Seleccionar el nuevo perfil
                 regimenFiscal.value = nombre;
+                actualizarEstadoBotonEliminarPerfil();
 
                 // Cerrar modal
                 modalGuardarPerfil.hide();
-                mostrarAlerta(`Perfil fiscal <strong>"${nombre}"</strong> guardado correctamente.`, "success");
+                mostrarToast(`Perfil "${nombre}" guardado`, "success");
 
             } catch (err) {
                 modalPerfilError.textContent = err.message;
@@ -1112,6 +1525,7 @@
                 const opt = new Option(item.regimen, item.regimen, true, true);
                 regimenFiscal.add(opt);
             }
+            actualizarEstadoBotonEliminarPerfil();
 
             tasaIva.value = item.tasa_iva;
             retIva.value = item.ret_iva;
@@ -1133,7 +1547,11 @@
 
         // Eliminar registro del historial
         window.eliminarRegistro = async function(id) {
-            if (!confirm(`¿Deseas eliminar el registro #${id} del historial?`)) {
+            const confirmado = await pedirConfirmacion({
+                titulo: "Eliminar registro del historial",
+                descripcion: `¿Deseas eliminar el registro #${id} del historial de cálculos?`
+            });
+            if (!confirmado) {
                 return;
             }
 
@@ -1149,7 +1567,7 @@
                         const fila = document.getElementById(`fila-${id}`);
                         if (fila) fila.remove();
                     }
-                    mostrarAlerta(`Registro #${id} eliminado correctamente del historial.`, "success");
+                    mostrarToast("Registro eliminado", "success");
                 } else {
                     mostrarAlerta(data.error || "No se pudo eliminar el registro.", "danger");
                 }
@@ -1452,6 +1870,307 @@
                 btnCalcularExtendido.innerHTML = '<i class="bi bi-calculator"></i> Calcular Desglose Extendido';
             }
         });
+
+        // ============================================================
+        // MÓDULO 2: CATÁLOGO DE CLIENTES Y VACIAR HISTORIAL
+        // ============================================================
+        let clientesCatalogo = {{ clientes | tojson }};
+        window.clienteActivoCFDI = null;
+
+        const clienteFrecuenteStd = document.getElementById("clienteFrecuenteStd");
+        const clienteFrecuenteStdInfo = document.getElementById("clienteFrecuenteStdInfo");
+        const clienteFrecuenteExt = document.getElementById("clienteFrecuenteExt");
+        const clienteFrecuenteExtInfo = document.getElementById("clienteFrecuenteExtInfo");
+
+        const formNuevoCliente = document.getElementById("formNuevoCliente");
+        const cliRfc = document.getElementById("cliRfc");
+        const cliRazonSocial = document.getElementById("cliRazonSocial");
+        const cliRegimenFiscal = document.getElementById("cliRegimenFiscal");
+        const cliUsoCfdi = document.getElementById("cliUsoCfdi");
+        const cliTasaIva = document.getElementById("cliTasaIva");
+        const cliTasaIeps = document.getElementById("cliTasaIeps");
+        const cliTasaRetIva = document.getElementById("cliTasaRetIva");
+        const cliTasaRetIsr = document.getElementById("cliTasaRetIsr");
+        const cliTasaCedular = document.getElementById("cliTasaCedular");
+        const btnGuardarCliente = document.getElementById("btnGuardarCliente");
+
+        const tbodyClientes = document.getElementById("tbodyClientes");
+        const badgeTotalClientes = document.getElementById("badgeTotalClientes");
+        const badgeTabClientes = document.getElementById("badgeTabClientes");
+        const btnVaciarHistorial = document.getElementById("btnVaciarHistorial");
+
+        function escapeHtml(texto) {
+            return String(texto ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        window.irACatalogoClientes = function() {
+            const tabBtn = document.getElementById("tab-clientes-btn");
+            if (tabBtn) {
+                bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+            }
+        };
+
+        function actualizarSelectoresClientes(clientes) {
+            clientesCatalogo = clientes || [];
+            const valorStd = clienteFrecuenteStd.value;
+            const valorExt = clienteFrecuenteExt.value;
+
+            [clienteFrecuenteStd, clienteFrecuenteExt].forEach(select => {
+                if (!select) return;
+                select.innerHTML = '<option value="">-- Seleccionar cliente frecuente --</option>';
+                clientesCatalogo.forEach(c => {
+                    const opt = document.createElement("option");
+                    opt.value = c.id;
+                    opt.textContent = `${c.razon_social} (${c.rfc})`;
+                    select.appendChild(opt);
+                });
+            });
+
+            if (clientesCatalogo.some(c => String(c.id) === String(valorStd))) {
+                clienteFrecuenteStd.value = valorStd;
+            }
+            if (clientesCatalogo.some(c => String(c.id) === String(valorExt))) {
+                clienteFrecuenteExt.value = valorExt;
+            }
+        }
+
+        function renderizarTablaClientes(clientes) {
+            clientesCatalogo = clientes || [];
+            badgeTotalClientes.textContent = clientesCatalogo.length;
+            badgeTabClientes.textContent = clientesCatalogo.length;
+            actualizarSelectoresClientes(clientesCatalogo);
+
+            if (clientesCatalogo.length === 0) {
+                tbodyClientes.innerHTML = `
+                    <tr id="filaSinClientes">
+                        <td colspan="4" class="text-center py-5 text-muted">
+                            <i class="bi bi-people fs-2 d-block mb-2 text-secondary"></i>
+                            No hay clientes registrados en el catálogo todavía.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            let html = "";
+            clientesCatalogo.forEach(c => {
+                const razonJson = JSON.stringify(c.razon_social).replace(/'/g, "&#39;");
+                html += `
+                    <tr id="cliente-fila-${c.id}">
+                        <td class="fw-bold text-primary small text-nowrap">${escapeHtml(c.rfc)}</td>
+                        <td>
+                            <div class="fw-semibold text-dark">${escapeHtml(c.razon_social)}</div>
+                            <div class="small text-muted">${escapeHtml(c.regimen_fiscal)} &bull; ${escapeHtml(c.uso_cfdi)}</div>
+                        </td>
+                        <td class="small text-secondary text-nowrap">
+                            IVA ${c.tasa_iva}% | IEPS ${c.tasa_ieps}%<br>
+                            Ret. IVA ${c.tasa_ret_iva}% | Ret. ISR ${c.tasa_ret_isr}% | Ced. ${c.tasa_cedular}%
+                        </td>
+                        <td class="text-center">
+                            <button type="button" class="btn btn-outline-danger btn-sm"
+                                title="Eliminar cliente"
+                                onclick='eliminarClienteRegistro(${c.id}, ${razonJson})'>
+                                <i class="bi bi-trash3"></i> Eliminar
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+            tbodyClientes.innerHTML = html;
+        }
+
+        function mostrarInfoClienteActivo(contenedor, cliente) {
+            if (!contenedor) return;
+            if (!cliente) {
+                contenedor.classList.add("d-none");
+                contenedor.innerHTML = "";
+                return;
+            }
+            contenedor.innerHTML = `
+                <i class="bi bi-person-badge text-primary me-1"></i>
+                <strong>${escapeHtml(cliente.rfc)}</strong> &bull; ${escapeHtml(cliente.razon_social)} &bull;
+                <span class="text-muted">CFDI: ${escapeHtml(cliente.uso_cfdi)}</span>
+            `;
+            contenedor.classList.remove("d-none");
+        }
+
+        function aplicarClienteACalculadora(clienteId, modo) {
+            const cliente = clientesCatalogo.find(c => String(c.id) === String(clienteId));
+            if (!cliente) {
+                window.clienteActivoCFDI = null;
+                mostrarInfoClienteActivo(modo === "std" ? clienteFrecuenteStdInfo : clienteFrecuenteExtInfo, null);
+                return;
+            }
+
+            window.clienteActivoCFDI = {
+                id: cliente.id,
+                rfc: cliente.rfc,
+                razon_social: cliente.razon_social,
+                regimen_fiscal: cliente.regimen_fiscal,
+                uso_cfdi: cliente.uso_cfdi
+            };
+
+            if (modo === "std") {
+                clienteEtiqueta.value = `${cliente.razon_social} (${cliente.rfc})`;
+                let opcionExiste = false;
+                for (let opt of regimenFiscal.options) {
+                    if (opt.value === cliente.regimen_fiscal) {
+                        opt.selected = true;
+                        opcionExiste = true;
+                        break;
+                    }
+                }
+                if (!opcionExiste && cliente.regimen_fiscal) {
+                    regimenFiscal.add(new Option(cliente.regimen_fiscal, cliente.regimen_fiscal, true, true));
+                }
+                actualizarEstadoBotonEliminarPerfil();
+                tasaIva.value = cliente.tasa_iva;
+                retIva.value = cliente.tasa_ret_iva;
+                retIsr.value = cliente.tasa_ret_isr;
+                mostrarInfoClienteActivo(clienteFrecuenteStdInfo, cliente);
+            } else {
+                extTasaIeps.value = cliente.tasa_ieps;
+                extTasaIva.value = cliente.tasa_iva;
+                extTasaRetIva.value = cliente.tasa_ret_iva;
+                extTasaRetIsr.value = cliente.tasa_ret_isr;
+                extTasaCedular.value = cliente.tasa_cedular;
+                mostrarInfoClienteActivo(clienteFrecuenteExtInfo, cliente);
+            }
+        }
+
+        clienteFrecuenteStd.addEventListener("change", function() {
+            aplicarClienteACalculadora(this.value, "std");
+        });
+
+        clienteFrecuenteExt.addEventListener("change", function() {
+            aplicarClienteACalculadora(this.value, "ext");
+        });
+
+        // Guardar nuevo cliente en el catálogo
+        formNuevoCliente.addEventListener("submit", async function(e) {
+            e.preventDefault();
+            limpiarAlertas();
+
+            const rfc = cliRfc.value.trim().toUpperCase();
+            const razonSocial = cliRazonSocial.value.trim();
+            if (!rfc || !razonSocial) {
+                mostrarAlerta("Por favor ingresa el RFC y la Razón Social del cliente.", "warning");
+                return;
+            }
+
+            btnGuardarCliente.disabled = true;
+            btnGuardarCliente.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Guardando...';
+
+            try {
+                const resp = await fetch("/api/clientes", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        rfc: rfc,
+                        razon_social: razonSocial,
+                        regimen_fiscal: cliRegimenFiscal.value,
+                        uso_cfdi: cliUsoCfdi.value,
+                        tasa_iva: cliTasaIva.value || "16",
+                        tasa_ieps: cliTasaIeps.value || "0",
+                        tasa_ret_iva: cliTasaRetIva.value || "0",
+                        tasa_ret_isr: cliTasaRetIsr.value || "1.25",
+                        tasa_cedular: cliTasaCedular.value || "0"
+                    })
+                });
+                const data = await resp.json();
+                if (!resp.ok) {
+                    throw new Error(data.error || "No se pudo guardar el cliente.");
+                }
+
+                renderizarTablaClientes(data.clientes);
+                formNuevoCliente.reset();
+                cliTasaIva.value = "16";
+                cliTasaIeps.value = "0";
+                cliTasaRetIva.value = "0";
+                cliTasaRetIsr.value = "1.25";
+                cliTasaCedular.value = "0";
+                mostrarToast(`Cliente ${escapeHtml(data.cliente.rfc)} guardado`, "success");
+            } catch (err) {
+                mostrarAlerta(err.message, "danger");
+            } finally {
+                btnGuardarCliente.disabled = false;
+                btnGuardarCliente.innerHTML = '<i class="bi bi-person-check-fill"></i> <span>Guardar Cliente en Catálogo</span>';
+            }
+        });
+
+        // Eliminar cliente del catálogo
+        window.eliminarClienteRegistro = async function(id, razonSocial) {
+            const confirmado = await pedirConfirmacion({
+                titulo: "Eliminar cliente del catálogo",
+                descripcion: `¿Deseas eliminar al cliente "${razonSocial}" del catálogo de clientes frecuentes?`
+            });
+            if (!confirmado) {
+                return;
+            }
+
+            try {
+                const resp = await fetch(`/api/clientes/${id}`, {
+                    method: "DELETE"
+                });
+                const data = await resp.json();
+                if (!resp.ok) {
+                    throw new Error(data.error || "No se pudo eliminar el cliente.");
+                }
+
+                renderizarTablaClientes(data.clientes);
+                if (window.clienteActivoCFDI && window.clienteActivoCFDI.id === id) {
+                    window.clienteActivoCFDI = null;
+                    mostrarInfoClienteActivo(clienteFrecuenteStdInfo, null);
+                    mostrarInfoClienteActivo(clienteFrecuenteExtInfo, null);
+                }
+                mostrarToast("Cliente eliminado", "success");
+            } catch (err) {
+                mostrarAlerta(err.message, "danger");
+            }
+        };
+
+        // Vaciar todo el historial de cálculos
+        if (btnVaciarHistorial) {
+            btnVaciarHistorial.addEventListener("click", async function() {
+                const tieneFilaVacia = tbodyHistorial && tbodyHistorial.querySelector("#filaSinRegistros");
+                const contadorCero = badgeTotalHistorial && (badgeTotalHistorial.textContent.trim() === "0" || badgeTotalHistorial.textContent.trim() === "");
+                if (tieneFilaVacia || contadorCero) {
+                    mostrarToast("El historial ya está vacío", "warning");
+                    return;
+                }
+
+                const confirmado = await pedirConfirmacion({
+                    titulo: "Vaciar todo el historial",
+                    descripcion: "¿Estás seguro de que deseas borrar TODO el historial de cálculos? Esta acción no se puede deshacer.",
+                    textoBoton: "Sí, vaciar todo"
+                });
+                if (!confirmado) {
+                    return;
+                }
+
+                try {
+                    const resp = await fetch("/api/historial/vaciar", {
+                        method: "DELETE"
+                    });
+                    const data = await resp.json();
+                    if (!resp.ok) {
+                        throw new Error(data.error || "No se pudo vaciar el historial.");
+                    }
+                    renderizarHistorial([]);
+                    mostrarToast("Historial vaciado", "success");
+                } catch (err) {
+                    mostrarAlerta(err.message, "danger");
+                }
+            });
+        }
+
+        // Inicializar estado del botón eliminar perfil al cargar
+        actualizarEstadoBotonEliminarPerfil();
     </script>
 </body>
 </html>

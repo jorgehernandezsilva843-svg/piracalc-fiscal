@@ -293,6 +293,108 @@ class TestDatabaseYApp(unittest.TestCase):
         )
         self.assertEqual(resp_invalido.status_code, 400)
 
+    def test_clientes_crud_y_api(self):
+        # Crear dos clientes en orden inverso al alfabético para verificar orden
+        resp_z = self.client.post(
+            "/api/clientes",
+            json={
+                "rfc": " zzz010101aaa ",
+                "razon_social": "Zeta Servicios S.A.",
+                "regimen_fiscal": "RESICO",
+                "uso_cfdi": "G03 - Gastos en general",
+                "tasa_iva": "16",
+                "tasa_ieps": "8",
+                "tasa_ret_iva": "0",
+                "tasa_ret_isr": "1.25",
+                "tasa_cedular": "2",
+            },
+        )
+        self.assertEqual(resp_z.status_code, 201)
+        data_z = resp_z.get_json()
+        self.assertTrue(data_z["success"])
+        self.assertEqual(data_z["cliente"]["rfc"], "ZZZ010101AAA")
+        id_z = data_z["cliente"]["id"]
+
+        resp_a = self.client.post(
+            "/api/clientes",
+            json={
+                "rfc": "aaa010101zzz",
+                "razon_social": "Alfa Consultores S.C.",
+            },
+        )
+        self.assertEqual(resp_a.status_code, 201)
+        id_a = resp_a.get_json()["cliente"]["id"]
+
+        # Validación de campos vacíos
+        resp_err = self.client.post(
+            "/api/clientes", json={"rfc": "", "razon_social": ""}
+        )
+        self.assertEqual(resp_err.status_code, 400)
+
+        # Listar clientes (GET /api/clientes) y verificar orden alfabético
+        get_resp = self.client.get("/api/clientes")
+        self.assertEqual(get_resp.status_code, 200)
+        clientes = get_resp.get_json()
+        razones = [c["razon_social"] for c in clientes]
+        self.assertIn("Alfa Consultores S.C.", razones)
+        self.assertIn("Zeta Servicios S.A.", razones)
+        self.assertLess(
+            razones.index("Alfa Consultores S.C."),
+            razones.index("Zeta Servicios S.A."),
+        )
+
+        # Eliminar cliente individual (DELETE /api/clientes/<id>)
+        del_resp = self.client.delete(f"/api/clientes/{id_z}")
+        self.assertEqual(del_resp.status_code, 200)
+        self.assertTrue(del_resp.get_json()["success"])
+
+        del_resp_a = self.client.delete(f"/api/clientes/{id_a}")
+        self.assertEqual(del_resp_a.status_code, 200)
+
+        # Verificar 404 al intentar borrar cliente inexistente
+        del_404 = self.client.delete(f"/api/clientes/{id_z}")
+        self.assertEqual(del_404.status_code, 404)
+
+    def test_vaciar_historial(self):
+        # Insertar al menos dos registros en historial
+        database.guardar_calculo(
+            cliente_etiqueta="Cliente Vaciar 1",
+            regimen="RESICO",
+            monto_depositado="1000.00",
+            tasa_iva="16",
+            ret_iva="0",
+            ret_isr="1.25",
+            subtotal="871.46",
+            iva_trasladado="139.43",
+            retencion_iva="0.00",
+            retencion_isr="10.89",
+            neto_resultante="1000.00",
+            ajuste_aplicado=False,
+        )
+        database.guardar_calculo(
+            cliente_etiqueta="Cliente Vaciar 2",
+            regimen="Honorarios",
+            monto_depositado="2000.00",
+            tasa_iva="16",
+            ret_iva="10.6667",
+            ret_isr="10",
+            subtotal="2097.90",
+            iva_trasladado="335.66",
+            retencion_iva="223.78",
+            retencion_isr="209.79",
+            neto_resultante="1999.99",
+            ajuste_aplicado=False,
+        )
+        self.assertGreaterEqual(len(database.obtener_historial()), 2)
+
+        # Llamar DELETE /api/historial/vaciar
+        resp = self.client.delete("/api/historial/vaciar")
+        self.assertEqual(resp.status_code, 200)
+        data = resp.get_json()
+        self.assertTrue(data["success"])
+        self.assertEqual(data["historial"], [])
+        self.assertEqual(len(database.obtener_historial()), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

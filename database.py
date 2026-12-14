@@ -46,7 +46,27 @@ def inicializar_db() -> None:
             )
             """
         )
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS clientes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                rfc TEXT NOT NULL,
+                razon_social TEXT NOT NULL,
+                regimen_fiscal TEXT DEFAULT 'RESICO',
+                uso_cfdi TEXT DEFAULT 'G03 - Gastos en general',
+                tasa_iva REAL DEFAULT 16.0,
+                tasa_ieps REAL DEFAULT 0.0,
+                tasa_ret_iva REAL DEFAULT 0.0,
+                tasa_ret_isr REAL DEFAULT 1.25,
+                tasa_cedular REAL DEFAULT 0.0,
+                fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
         conn.commit()
+
+
+init_db = inicializar_db
 
 
 def guardar_calculo(
@@ -211,6 +231,150 @@ def eliminar_perfil(id_perfil: int) -> bool:
     with obtener_conexion() as conn:
         cursor = conn.cursor()
         cursor.execute("DELETE FROM perfiles_fiscales WHERE id = ?", (id_perfil,))
+        conn.commit()
+        return cursor.rowcount > 0
+
+
+def vaciar_historial() -> int:
+    """Elimina todos los registros de historial_calculos sin borrar la tabla."""
+    with obtener_conexion() as conn:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM historial_calculos")
+        conn.commit()
+        return cursor.rowcount
+
+
+def guardar_cliente(
+    rfc: str,
+    razon_social: str,
+    regimen_fiscal: str = "RESICO",
+    uso_cfdi: str = "G03 - Gastos en general",
+    tasa_iva: float | str = 16.0,
+    tasa_ieps: float | str = 0.0,
+    tasa_ret_iva: float | str = 0.0,
+    tasa_ret_isr: float | str = 1.25,
+    tasa_cedular: float | str = 0.0,
+) -> int:
+    """Inserta un cliente frecuente en SQLite y retorna su ID."""
+    with obtener_conexion() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            INSERT INTO clientes (
+                rfc,
+                razon_social,
+                regimen_fiscal,
+                uso_cfdi,
+                tasa_iva,
+                tasa_ieps,
+                tasa_ret_iva,
+                tasa_ret_isr,
+                tasa_cedular
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                "".join(str(rfc).split()).upper(),
+                str(razon_social).strip(),
+                str(regimen_fiscal).strip() or "RESICO",
+                str(uso_cfdi).strip() or "G03 - Gastos en general",
+                float(tasa_iva),
+                float(tasa_ieps),
+                float(tasa_ret_iva),
+                float(tasa_ret_isr),
+                float(tasa_cedular),
+            ),
+        )
+        conn.commit()
+        return cursor.lastrowid
+
+
+def obtener_clientes() -> List[Dict[str, Any]]:
+    """Obtiene todos los clientes ordenados alfabéticamente por razon_social."""
+    with obtener_conexion() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT
+                id,
+                rfc,
+                razon_social,
+                regimen_fiscal,
+                uso_cfdi,
+                tasa_iva,
+                tasa_ieps,
+                tasa_ret_iva,
+                tasa_ret_isr,
+                tasa_cedular,
+                fecha_registro
+            FROM clientes
+            ORDER BY razon_social COLLATE NOCASE ASC
+            """
+        )
+        filas = cursor.fetchall()
+        return [
+            {
+                "id": fila["id"],
+                "rfc": fila["rfc"],
+                "razon_social": fila["razon_social"],
+                "regimen_fiscal": fila["regimen_fiscal"],
+                "uso_cfdi": fila["uso_cfdi"],
+                "tasa_iva": fila["tasa_iva"],
+                "tasa_ieps": fila["tasa_ieps"],
+                "tasa_ret_iva": fila["tasa_ret_iva"],
+                "tasa_ret_isr": fila["tasa_ret_isr"],
+                "tasa_cedular": fila["tasa_cedular"],
+                "fecha_registro": fila["fecha_registro"],
+            }
+            for fila in filas
+        ]
+
+
+def obtener_cliente_por_id(cliente_id: int) -> Optional[Dict[str, Any]]:
+    """Obtiene un cliente específico por su ID."""
+    with obtener_conexion() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT
+                id,
+                rfc,
+                razon_social,
+                regimen_fiscal,
+                uso_cfdi,
+                tasa_iva,
+                tasa_ieps,
+                tasa_ret_iva,
+                tasa_ret_isr,
+                tasa_cedular,
+                fecha_registro
+            FROM clientes
+            WHERE id = ?
+            """,
+            (cliente_id,),
+        )
+        fila = cursor.fetchone()
+        if not fila:
+            return None
+        return {
+            "id": fila["id"],
+            "rfc": fila["rfc"],
+            "razon_social": fila["razon_social"],
+            "regimen_fiscal": fila["regimen_fiscal"],
+            "uso_cfdi": fila["uso_cfdi"],
+            "tasa_iva": fila["tasa_iva"],
+            "tasa_ieps": fila["tasa_ieps"],
+            "tasa_ret_iva": fila["tasa_ret_iva"],
+            "tasa_ret_isr": fila["tasa_ret_isr"],
+            "tasa_cedular": fila["tasa_cedular"],
+            "fecha_registro": fila["fecha_registro"],
+        }
+
+
+def eliminar_cliente(cliente_id: int) -> bool:
+    """Elimina un cliente específico por su ID."""
+    with obtener_conexion() as conn:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM clientes WHERE id = ?", (cliente_id,))
         conn.commit()
         return cursor.rowcount > 0
 

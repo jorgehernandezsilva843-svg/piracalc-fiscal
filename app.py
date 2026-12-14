@@ -9,11 +9,16 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from motor_fiscal import piramidar_factura, piramidar_factura_extendida
 from database import (
     eliminar_calculo,
+    eliminar_cliente,
     eliminar_perfil,
     guardar_calculo,
+    guardar_cliente,
     guardar_perfil,
+    obtener_cliente_por_id,
+    obtener_clientes,
     obtener_historial,
     obtener_perfiles,
+    vaciar_historial,
 )
 
 app = Flask(__name__)
@@ -23,7 +28,10 @@ app = Flask(__name__)
 def inicio():
     historial = obtener_historial()
     perfiles = obtener_perfiles()
-    return render_template("index.html", historial=historial, perfiles=perfiles)
+    clientes = obtener_clientes()
+    return render_template(
+        "index.html", historial=historial, perfiles=perfiles, clientes=clientes
+    )
 
 
 @app.route("/api/historial", methods=["GET"])
@@ -148,6 +156,106 @@ def api_eliminar_calculo(id_calculo: int):
     if exito:
         return jsonify({"success": True, "historial": obtener_historial()})
     return jsonify({"error": "No se encontró el registro a eliminar."}), 404
+
+
+@app.route("/api/historial/vaciar", methods=["DELETE"])
+def api_vaciar_historial():
+    try:
+        eliminados = vaciar_historial()
+        return jsonify({"success": True, "eliminados": eliminados, "historial": []})
+    except Exception as e:
+        return jsonify({"error": f"Error al vaciar el historial: {str(e)}"}), 500
+
+
+# --- Rutas de Catálogo de Clientes Frecuentes ---
+
+
+@app.route("/api/clientes", methods=["GET"])
+def api_obtener_clientes():
+    try:
+        return jsonify(obtener_clientes())
+    except Exception as e:
+        return jsonify({"error": f"Error al consultar clientes: {str(e)}"}), 500
+
+
+@app.route("/api/clientes", methods=["POST"])
+def api_guardar_cliente():
+    datos = request.get_json(silent=True) or {}
+    rfc_raw = str(datos.get("rfc") or "")
+    rfc = "".join(rfc_raw.split()).upper()
+    razon_social = str(datos.get("razon_social") or "").strip()
+
+    if not rfc or not razon_social:
+        return (
+            jsonify({"error": "El RFC y la Razón Social son obligatorios."}),
+            400,
+        )
+
+    def _num(clave: str, default: float) -> float:
+        val = datos.get(clave)
+        if val is None or str(val).strip() == "":
+            return default
+        return float(val)
+
+    try:
+        regimen_fiscal = (
+            str(datos.get("regimen_fiscal") or "").strip() or "RESICO"
+        )
+        uso_cfdi = (
+            str(datos.get("uso_cfdi") or "").strip() or "G03 - Gastos en general"
+        )
+        tasa_iva = _num("tasa_iva", 16.0)
+        tasa_ieps = _num("tasa_ieps", 0.0)
+        tasa_ret_iva = _num("tasa_ret_iva", 0.0)
+        tasa_ret_isr = _num("tasa_ret_isr", 1.25)
+        tasa_cedular = _num("tasa_cedular", 0.0)
+
+        if any(
+            t < 0
+            for t in (tasa_iva, tasa_ieps, tasa_ret_iva, tasa_ret_isr, tasa_cedular)
+        ):
+            return (
+                jsonify({"error": "Las tasas porcentuales no pueden ser negativas."}),
+                400,
+            )
+
+        nuevo_id = guardar_cliente(
+            rfc=rfc,
+            razon_social=razon_social,
+            regimen_fiscal=regimen_fiscal,
+            uso_cfdi=uso_cfdi,
+            tasa_iva=tasa_iva,
+            tasa_ieps=tasa_ieps,
+            tasa_ret_iva=tasa_ret_iva,
+            tasa_ret_isr=tasa_ret_isr,
+            tasa_cedular=tasa_cedular,
+        )
+        cliente_creado = obtener_cliente_por_id(nuevo_id)
+        return (
+            jsonify(
+                {
+                    "success": True,
+                    "cliente": cliente_creado,
+                    "clientes": obtener_clientes(),
+                }
+            ),
+            201,
+        )
+    except ValueError as e:
+        return jsonify({"error": f"Datos numéricos inválidos: {str(e)}"}), 400
+    except Exception as e:
+        return jsonify({"error": f"Error al guardar cliente: {str(e)}"}), 500
+
+
+@app.route("/api/clientes/<int:cliente_id>", methods=["DELETE"])
+def api_eliminar_cliente(cliente_id: int):
+    try:
+        exito = eliminar_cliente(cliente_id)
+        if exito:
+            return jsonify({"success": True, "clientes": obtener_clientes()})
+        return jsonify({"error": "No se encontró el cliente a eliminar."}), 404
+    except Exception as e:
+        return jsonify({"error": f"Error al eliminar cliente: {str(e)}"}), 500
 
 
 # --- Rutas de Perfiles Fiscales Personalizados ---
